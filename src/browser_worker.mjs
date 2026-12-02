@@ -22,7 +22,7 @@ export function couponValue(text,offer){
   if(discount<=0||discount>=offer)return{price:offer,status:'unconfirmed',raw};
   return{price:Math.round((offer-discount)*100)/100,status:'public_coupon',raw};
 }
-export function verification(url,text){return /\/ap\/signin|\/signin/i.test(url)?'页面需要登录':/validatecaptcha|\/checkpoint\//i.test(url)||/enter the characters|type the characters|not a robot|robot check|check the box to continue|I am human|click the button below to continue shopping/i.test(text)?'页面需要人工验证':null;}
+export function verification(url,text){return /\/ap\/(signin|register)|\/signin/i.test(url)?'页面需要登录':/validatecaptcha|\/checkpoint\//i.test(url)||/enter the characters|type the characters|not a robot|robot check|check the box to continue|I am human/i.test(text)?'页面需要人工验证':null;}
 
 async function login(context,page,erpUrl){
   const deadline=Date.now()+120000,clicked=new WeakMap();
@@ -76,7 +76,7 @@ async function exportPrices(context,config){
   await mkdir(config.downloadDir,{recursive:true});
   const files=[];
   for(let i=0;i<config.ranges.length;i++){
-    const [start,end]=config.ranges[i];report(`下载第${i+1}/3段：${start} 至 ${end}`,20+i*23);
+    const [start,end]=config.ranges[i];report(`下载第${i+1}/${config.ranges.length}段：${start} 至 ${end}`,20+i*23);
     let begin=frame.getByPlaceholder('开始日期',{exact:true}).filter({visible:true}).first();
     let finish=frame.getByPlaceholder('结束日期',{exact:true}).filter({visible:true}).first();
     if(!await begin.isVisible().catch(()=>false)){
@@ -102,42 +102,50 @@ async function exportPrices(context,config){
   report('合并去重并生成取数预览',94);return{files};
 }
 
-async function setRegion(page,postalCode){
+export async function setRegion(page,postalCode){
   const delivery=()=>page.locator('#glow-ingress-line2').innerText({timeout:3000}).catch(()=>'');
   if((await delivery()).includes(postalCode))return;
-  let reason='';
-  for(let attempt=0;attempt<2;attempt++){
+  let reason='',submitted=false;
+  for(let attempt=0;attempt<18;attempt++){
     try{
+      await enterStore(page);
+      if((await delivery()).includes(postalCode))return;
+      const body=await page.locator('body').innerText({timeout:3000});
+      const problem=verification(page.url(),body);if(problem)throw Error(problem);
+      const zip=page.locator('#GLUXZipUpdateInput').filter({visible:true}).first();
+      if(await zip.isVisible().catch(()=>false)){
+        await zip.fill(postalCode,{timeout:3000});
+        await page.locator('#GLUXZipUpdate').filter({visible:true}).first().click({timeout:3000});
+        submitted=true;await page.waitForTimeout(600);continue;
+      }
+      if(submitted){await page.waitForTimeout(600);if(attempt<12)continue;}
       const change=page.getByText('Change Address',{exact:true}).filter({visible:true}).first();
-      if(await change.isVisible().catch(()=>false))await change.click({force:true,timeout:5000});
-      else if(!await page.locator('#GLUXZipUpdateInput').isVisible().catch(()=>false)){
+      if(await change.isVisible().catch(()=>false))await change.click({force:true,timeout:3000});
+      else{
         const dismiss=page.getByText('Dismiss',{exact:true}).filter({visible:true}).first();
-        if(await dismiss.isVisible().catch(()=>false))await dismiss.click({force:true,timeout:5000});
-        await page.locator('#nav-global-location-popover-link').click({force:true,timeout:10000});
-        if(await change.isVisible().catch(()=>false))await change.click({force:true,timeout:5000});
+        if(await dismiss.isVisible().catch(()=>false))await dismiss.click({force:true,timeout:3000});
+        await page.locator('#nav-global-location-popover-link').click({force:true,timeout:3000});
       }
-      await page.locator('#GLUXZipUpdateInput').fill(postalCode,{timeout:15000});
-      await page.locator('#GLUXZipUpdate').click({timeout:8000});
-      for(const selector of ['#GLUXConfirmClose','#GLUXConfirmClose-announce','button[name="glowDoneButton"]']){
-        const node=page.locator(selector).first();if(await node.isVisible().catch(()=>false)){await node.click();break;}
-      }
-      const done=page.getByRole('button',{name:/^(Continue|Done)$/i}).first();if(await done.isVisible().catch(()=>false))await done.click();
-      await page.waitForFunction(zip=>document.querySelector('#glow-ingress-line2')?.textContent.includes(zip),postalCode,{timeout:15000});
-      return;
-    }catch(error){reason=error.message.split('\n')[0];console.error(error.message);await page.keyboard.press('Escape').catch(()=>{});}
+      await page.waitForTimeout(500);
+    }catch(error){reason=error.message.split('\n')[0];console.error(error.message);if(/需要登录|需要人工验证/.test(reason))throw error;await page.waitForTimeout(400);}
   }
-  throw Error(`未能确认美国收货邮编${postalCode}，本次不采用价格：${reason}`);
+  throw Error(`未能确认美国收货邮编${postalCode}，本次不采用前台价格。${/需要/.test(reason)?reason:''}`);
 }
-async function enterStore(page){
-  for(let attempt=0;attempt<3;attempt++){
+export async function enterStore(page){
+  let clicked=0;
+  for(let attempt=0;attempt<8;attempt++){
     const body=await page.locator('body').innerText({timeout:10000});
-    if(/\/ap\/(signin|register)|validatecaptcha|\/checkpoint\//i.test(page.url())||/I am human|check the box to continue|enter the characters|robot check/i.test(body)||await page.locator('#captchacharacters,input[name="cvf_captcha_input"]').count())return;
-    const button=page.getByRole('button',{name:/^(Continue shopping|Click to continue shopping|Go to Amazon)$/i}).filter({visible:true}).first();
-    const link=page.getByRole('link',{name:/^(Continue shopping|Click to continue shopping|Go to Amazon)$/i}).filter({visible:true}).first();
+    if(verification(page.url(),body)||await page.locator('#captchacharacters,input[name="cvf_captcha_input"]').count())return clicked;
+    const name=/^\s*(Continue|Continue shopping|Click to continue shopping|Go to Amazon|Done|继续|继续购物|完成)\s*$/i;
+    const button=page.getByRole('button',{name}).filter({visible:true}).first();
+    const link=page.getByRole('link',{name}).filter({visible:true}).first();
     const target=await button.isVisible().catch(()=>false)?button:await link.isVisible().catch(()=>false)?link:null;
-    if(!target)return;
-    report('点击继续进入 Amazon',18);await target.click();await page.waitForLoadState('domcontentloaded');
+    if(!target)return clicked;
+    report('点击 Continue / Done 继续进入',28);
+    try{await target.click({timeout:2500});clicked++;}catch(error){console.error('普通确认按钮已变化，重新定位：'+error.message.split('\n')[0]);}
+    await page.waitForLoadState('domcontentloaded',{timeout:4000}).catch(()=>{});await page.waitForTimeout(450);
   }
+  return clicked;
 }
 async function capturePrice(context,config){
   const page=context.pages()[0]||await context.newPage();
@@ -155,13 +163,13 @@ async function capturePrice(context,config){
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
   await enterStore(page);
   body=await page.locator('body').innerText({timeout:10000});problem=verification(page.url(),body.slice(0,15000));if(problem)throw Error(problem+'；本次未覆盖价格。');
-  await page.locator('#productTitle').waitFor({state:'visible',timeout:20000});report('读取推荐报价、活动和排名',65);
+  await page.locator('#productTitle').filter({visible:true}).first().waitFor({state:'visible',timeout:20000});report('读取推荐报价、活动和排名',65);
   const raw=await page.evaluate(()=>{
     const visible=node=>!!node&&node.getClientRects().length>0;
     const text=selectors=>{for(const selector of selectors)for(const e of document.querySelectorAll(selector))if(visible(e)){const s=e.textContent?.replace(/\s+/g,' ').trim();if(s)return s;}return '';};
     const attr=(s,k)=>document.querySelector(s)?.getAttribute(k)||'';
     return{actualAsin:attr('input#ASIN','value')||location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1],
-      offer:text(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
+      offer:text(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_desktop .a-price:not(.a-text-price) .a-offscreen','#apex_desktop .a-price:not(.a-text-price) .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
       strike:text(['#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen','#corePrice_feature_div .a-text-price .a-offscreen']),
       couponText:['#couponFeature','#couponBadgeRegularVpc','#couponText','#couponLabelText','#promoPriceBlockMessage_feature_div'].map(s=>text([s])).filter(Boolean).join(' '),
       badge:text(['#dealBadge_feature_div','#dealBadgeSupportingText','#apex_desktop .dealBadge']),
@@ -171,7 +179,7 @@ async function capturePrice(context,config){
   });
   if(raw.actualAsin!==config.asin)throw Error('页面 ASIN 与任务不一致，未采用价格。');
   if(!raw.delivery.includes(config.postalCode))throw Error('美国收货地区未确认，未采用价格。');
-  const offer=dollars(raw.offer);if(!(offer>0))throw Error('未找到可确认的推荐报价，本次未用空值覆盖。');
+  const offer=dollars(raw.offer);if(!(offer>0)){await writeFile(join(dirname(config.output),'price-evidence.json'),JSON.stringify(raw,null,2),'utf8');throw Error('未找到可确认的推荐报价，本次未用空值覆盖。');}
   const coupon=couponValue(raw.couponText,offer);
   const restricted=/prime|exclusive|member/i.test(raw.badge);
   const type=coupon.status==='public_coupon'?'COUPON':/lightning/i.test(raw.badge)?'LD':raw.badge?'待确认':'平销';

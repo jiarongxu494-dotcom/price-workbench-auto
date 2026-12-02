@@ -64,7 +64,21 @@ def split_ranges(end):
              (first + timedelta(days=i * 30 + 29)).isoformat()) for i in range(3)]
 
 
-def default_downloads():
+def default_downloads(settings=None):
+    settings = settings or {}
+    profile = settings.get('browserProfile')
+    if profile:
+        directory = Path(profile)
+    else:
+        local = Path(os.environ.get('LOCALAPPDATA', str(Path.home())))
+        directory = local / ('Google/Chrome/User Data' if settings.get('browser') == 'chrome' else 'Microsoft/Edge/User Data')
+    for preferences in (directory / 'Preferences', directory / 'Default/Preferences'):
+        try:
+            download = json.loads(preferences.read_text(encoding='utf-8')).get('download', {}).get('default_directory')
+            if download and Path(os.path.expandvars(download)).is_absolute():
+                return Path(os.path.expandvars(download))
+        except (OSError, ValueError, TypeError):
+            pass
     if os.name == "nt":
         try:
             import winreg
@@ -330,6 +344,54 @@ class Automation:
             raise ValueError("缺少自动版 Node 组件，请完整解压启动包。")
         return node
 
+    def run_worker(self, config, folder, job_id):
+        folder.mkdir(parents=True, exist_ok=True)
+        config = {**config, 'output': str(folder / 'result.json')}
+        (folder / 'input.json').write_text(json.dumps(config), encoding='utf-8')
+        command = [self.node_runtime(), str(self.root / 'browser_worker.mjs'), str(folder / 'input.json')]
+        with (folder / 'worker.log').open('w', encoding='utf-8') as log:
+            child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8',
+                                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), cwd=self.root)
+            def terminate_worker():
+                if child.poll() is not None:
+                    return
+                if os.name == 'nt':
+                    subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'], capture_output=True,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                else:
+                    child.kill()
+            timer = threading.Timer(900, terminate_worker)
+            timer.start()
+            try:
+                for line in child.stdout:
+                    try:
+                        item = json.loads(line)
+                        if item.get('stage'):
+                            self.update_job(job_id, stage=str(item['stage'])[:300], progress=int(item.get('progress', 5)))
+                    except (ValueError, TypeError):
+                        pass
+                code = child.wait(timeout=10)
+            finally:
+                timer.cancel()
+        output = folder / 'result.json'
+        result = json.loads(output.read_text(encoding='utf-8')) if output.is_file() else {}
+        if code or not result.get('ok'):
+            raise ValueError(result.get('error', '浏览器执行器未完成，请重试。'))
+        return result
+
+    def apply_fallback(self, job, files, day, reason):
+        captures, missing, issues = parse_reports(files, job['target']['asin'], job['target']['site'], [(day, day)])
+        if not captures:
+            raise ValueError('中台今日无有效数据，请手动上传价格。')
+        observation = max(captures, key=capture_order)
+        observation.update(source='中台补取', fallbackReason=reason, fallbackAt=stamp(),
+                           priceBasis='前台抓取失败，采用中台当天最后一次有效价格')
+        self.apply_capture(observation, job)
+        self.update_job(job['id'], status='success', stage='前台抓取失败，已从中台补取今日价格',
+                        progress=100, finishedAt=stamp(), observation=observation, fallback=True,
+                        frontError=reason, issues=issues)
+        return observation
+
     def execute(self, job_id):
         with self.worker_lock:
             job = self.update_job(job_id, status="running", stage="启动独立浏览器", progress=2)
@@ -337,41 +399,15 @@ class Automation:
             folder = self.jobs_dir / job_id
             folder.mkdir(exist_ok=True)
             config = {**self.config(), **target, "kind": job["kind"], "directory": str(self.directory),
-                      "downloadDir": self.config().get("downloadDir") or str(default_downloads()),
+                      "downloadDir": self.config().get("downloadDir") or str(default_downloads(self.config())),
                       "output": str(folder / "result.json"),
                       "ranges": split_ranges(now().astimezone(BEIJING).date().isoformat())}
-            (folder / "input.json").write_text(json.dumps(config), encoding="utf-8")
+            front_returned = False
             try:
-                command = [self.node_runtime(), str(self.root / "browser_worker.mjs"), str(folder / "input.json")]
-                with (folder / "worker.log").open("w", encoding="utf-8") as log:
-                    child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
-                                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), cwd=self.root)
-                    def terminate_worker():
-                        if child.poll() is not None:
-                            return
-                        if os.name == 'nt':
-                            subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'], capture_output=True,
-                                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                        else:
-                            child.kill()
-                    timer = threading.Timer(900, terminate_worker)
-                    timer.start()
-                    try:
-                        for line in child.stdout:
-                            try:
-                                item = json.loads(line)
-                                if item.get("stage"):
-                                    self.update_job(job_id, stage=str(item["stage"])[:300], progress=int(item.get("progress", 5)))
-                            except (ValueError, TypeError):
-                                pass
-                        code = child.wait(timeout=10)
-                    finally:
-                        timer.cancel()
-                output = folder / "result.json"
-                result = json.loads(output.read_text(encoding="utf-8")) if output.is_file() else {}
-                if code or not result.get("ok"):
-                    raise ValueError(result.get("error", "浏览器执行器未完成。请查看本机任务日志。"))
+                result = self.run_worker(config, folder, job_id)
+                front_returned = True
                 if job["kind"] == "login":
+                    self.put('auto_config', 'loginStatus', {'status': 'connected', 'checkedAt': stamp(), 'message': '中台已连接'})
                     self.update_job(job_id, status="success", stage="中台登录成功，可以导入近90天价格", progress=100, finishedAt=stamp())
                 elif job["kind"] == "import":
                     captures, missing, issues = parse_reports(result["files"], target["asin"], target["site"], config["ranges"])
@@ -393,11 +429,23 @@ class Automation:
             except Exception as exc:
                 message = str(exc)[:500]
                 self.update_job(job_id, status="failed", stage=message, finishedAt=stamp())
+                if job['kind'] == 'login':
+                    self.put('auto_config', 'loginStatus', {'status': 'failed', 'checkedAt': stamp(), 'message': '未连接，请检查钉钉登录'})
                 if job["kind"] == "capture":
                     instant = stamp()
                     day = now().astimezone(BEIJING).date().isoformat()
                     self.record_snapshot({"asin": target["asin"], "date": day, "sourceTime": instant,
                                           "source": "Amazon前台", "price": None}, status="failed", error=message, slot=job.get("slot"))
+                    if not front_returned:
+                        try:
+                            if job.get('taskId') and not self.task(job['taskId'])['enabled']:
+                                raise ValueError('任务已暂停，未补取价格。')
+                            self.update_job(job_id, status='running', stage='前台抓取失败，正在中台补取今日价格', progress=35)
+                            fallback = self.run_worker({**config, 'kind': 'import', 'ranges': [(day, day)]}, folder / 'erp-fallback', job_id)
+                            self.apply_fallback(job, fallback['files'], day, message)
+                        except Exception as fallback_error:
+                            self.update_job(job_id, status='failed', stage='前台抓取失败；中台补取未完成：' + str(fallback_error)[:240],
+                                            frontError=message, finishedAt=stamp())
             finally:
                 if job.get("taskId"):
                     with self.db.lock:
@@ -481,7 +529,10 @@ class Automation:
             schedule = json.loads(schedule_file.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             schedule = {"installed": False}
-        return {"tasks": tasks, "jobs": jobs, "settings": self.config(), "downloadPath": self.config().get("downloadDir") or str(default_downloads()),
+        with self.db.connect() as conn:
+            login = conn.execute("SELECT payload FROM auto_config WHERE id='loginStatus'").fetchone()
+        return {"tasks": tasks, "jobs": jobs, "settings": self.config(), 'loginStatus': json.loads(login[0]) if login else None,
+                'defaultDownloadPath': str(default_downloads(self.config())), "downloadPath": self.config().get("downloadDir") or str(default_downloads(self.config())),
                 "schedule": schedule, "timezone": "Asia/Shanghai", "times": SLOTS, "databaseRevision": self.db.load()["revision"]}
 
     def run_due(self):
@@ -514,6 +565,7 @@ class Automation:
         if route == "status":
             return self.status()
         if route == "settings":
+            previous = self.config()
             settings = {**self.config(), **{k: str(data[k]).strip() for k in ('downloadDir', 'browser', 'loginUrl', 'browserProfile', 'browserExecutable') if k in data}}
             path = settings.get("downloadDir", "")
             if path and (not Path(path).is_absolute() or len(path) > 240):
@@ -535,6 +587,8 @@ class Automation:
             if settings.get('browser') == 'custom' and not Path(settings.get('browserExecutable', '')).is_file():
                 raise ValueError('未找到自定义浏览器程序，请选择浏览器exe完整路径。')
             self.put("auto_config", "settings", settings)
+            if any(previous.get(k) != settings.get(k) for k in ('browser', 'browserProfile', 'loginUrl', 'browserExecutable')):
+                self.put('auto_config', 'loginStatus', {'status': 'unknown', 'checkedAt': stamp(), 'message': '设置已更改，请重新检查'})
             return self.status()
         if route == "task-save":
             return self.save_task(data)

@@ -152,6 +152,56 @@
 @media(max-width:700px){#ad600s-price-workspace .pw-export-asins,#ad600s-price-workspace .pw-export-actions{grid-template-columns:minmax(0,1fr)}}
 
 #ad600s-price-workspace .pw-auto-dialog{width:min(1100px,94vw);max-height:88vh}
+#ad600s-price-workspace .pw-auto-dialog *,#ad600s-price-workspace #pw-products-dialog *{box-sizing:border-box}
+#ad600s-price-workspace .pw-auto-step{padding:16px 0;border-top:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-auto-step h3,#ad600s-price-workspace .pw-auto-step summary{margin:0 0 12px;font-size:16px}
+#ad600s-price-workspace .pw-auto-step summary{cursor:pointer}
+#ad600s-price-workspace .pw-auto-step summary small{color:var(--pw-muted);font-size:12px;font-weight:400;margin-left:8px}
+#ad600s-price-workspace .pw-auto-step h3>b,#ad600s-price-workspace .pw-auto-step summary>b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e9edff;color:#3e50b8;margin-right:6px}
+#ad600s-price-workspace .pw-auto-form{display:grid;grid-template-columns:1fr 1.7fr;gap:14px 18px}
+#ad600s-price-workspace .pw-auto-dialog label,#ad600s-price-workspace .pw-auto-new-product label{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;font-size:14px}
+#ad600s-price-workspace .pw-auto-dialog input,#ad600s-price-workspace .pw-auto-dialog select,#ad600s-price-workspace .pw-auto-new-product input,#ad600s-price-workspace .pw-auto-new-product select{width:100%;min-width:0;height:40px}
+#ad600s-price-workspace .pw-auto-wide{grid-column:1/-1}
+#ad600s-price-workspace .pw-auto-inline{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:10px 0}
+#ad600s-price-workspace .pw-auto-inline label{flex:1}
+#ad600s-price-workspace .pw-auto-inline>span{align-self:center;font-size:13px}
+#ad600s-price-workspace .pw-auto-advanced{padding:10px 12px;background:#f6f7fb;border-radius:8px}
+#ad600s-price-workspace .pw-auto-advanced label{margin-top:12px}
+#ad600s-price-workspace .pw-auto-advanced small{display:block;margin-top:6px;line-height:1.6;overflow-wrap:anywhere;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-auto-product-choice{display:grid;grid-template-columns:minmax(260px,1.5fr) auto minmax(180px,1fr);gap:14px;align-items:end}
+#ad600s-price-workspace .pw-auto-product-choice small{padding-bottom:10px;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-auto-browser{background:transparent!important;margin:0!important;padding:16px 0!important}
+#ad600s-price-workspace #pw-auto-tasks table{table-layout:fixed;width:100%;font-size:14px}
+#ad600s-price-workspace #pw-auto-tasks th:nth-child(1){width:23%}
+#ad600s-price-workspace #pw-auto-tasks th:nth-child(2){width:35%}
+#ad600s-price-workspace #pw-auto-tasks th:nth-child(3){width:17%}
+#ad600s-price-workspace #pw-auto-tasks th:nth-child(4){width:25%}
+#ad600s-price-workspace #pw-auto-tasks td{white-space:normal;overflow-wrap:anywhere;vertical-align:top;padding:12px 10px}
+#ad600s-price-workspace #pw-auto-tasks small{display:block;line-height:1.6;color:var(--pw-muted);font-size:12px}
+#ad600s-price-workspace .pw-auto-select{width:min(680px,94vw)}
+#ad600s-price-workspace .pw-auto-choices{display:grid;gap:8px;margin:16px 0;max-height:50vh;overflow:auto}
+#ad600s-price-workspace .pw-auto-choices>label{display:flex;flex-direction:row;align-items:center;padding:12px;background:#f6f7fb;border:1px solid var(--pw-line);border-radius:8px;gap:12px}
+#ad600s-price-workspace .pw-auto-choices input{width:18px!important;height:18px!important;flex:none}
+#ad600s-price-workspace .pw-auto-choices small{display:block;margin-top:4px}
+#ad600s-price-workspace #pw-products-dialog{width:min(1420px,97vw);max-width:97vw;max-height:90vh}
+#ad600s-price-workspace .pw-auto-products-table{width:100%;min-width:1120px;table-layout:fixed}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(1){width:125px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(2){width:155px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(3){width:125px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(4){width:165px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(5){width:120px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(6){width:150px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(7){width:120px}
+#ad600s-price-workspace .pw-auto-products-table th:nth-child(8){width:85px}
+#ad600s-price-workspace .pw-auto-products-table td{padding:14px 8px;white-space:normal;vertical-align:middle}
+#ad600s-price-workspace .pw-auto-products-table td input,#ad600s-price-workspace .pw-auto-products-table td select{min-width:0!important;width:100%!important;max-width:100%;height:40px}
+#ad600s-price-workspace .pw-auto-products-table small{display:block;font-size:12px;font-weight:400;line-height:1.5;color:var(--pw-muted);margin-top:5px}
+#ad600s-price-workspace .pw-auto-new-product{display:grid;grid-template-columns:1.1fr 1.2fr 1fr 1.3fr 1.1fr 1.2fr;gap:12px;margin:12px 0}
+#ad600s-price-workspace .pw-auto-types{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+#ad600s-price-workspace .pw-auto-types>span{display:flex;gap:12px;align-items:center;border:1px solid var(--pw-line);border-radius:8px;padding:6px 10px}
+#ad600s-price-workspace #pw-auto-download-path{font-size:12px;color:var(--pw-muted);overflow-wrap:anywhere}
+#ad600s-price-workspace .pw-auto-dialog [hidden]{display:none!important}
+@media(max-width:800px){#ad600s-price-workspace .pw-auto-form,#ad600s-price-workspace .pw-auto-product-choice{grid-template-columns:1fr}#ad600s-price-workspace .pw-auto-new-product{grid-template-columns:1fr 1fr}#ad600s-price-workspace #pw-auto-tasks table{min-width:780px}}
 #ad600s-price-workspace .pw-auto-setup{display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:14px}
 #ad600s-price-workspace .pw-auto-download{display:flex;align-items:end;gap:12px;margin-top:12px}
 #ad600s-price-workspace .pw-auto-download label{flex:1}
@@ -1017,7 +1067,7 @@ function businessFingerprint(state){
 }
 
 
-const SHARED_KEYS=['listPrice','anchor','anchorAuto','referenceScope','overrides','labels','formulas','productSettings','products','rules','extraInputs','ruleVersion','legacyCalculator','customActivityTypes','removedAsins'];
+const SHARED_KEYS=['listPrice','anchor','anchorAuto','referenceScope','overrides','labels','formulas','productSettings','products','rules','extraInputs','ruleVersion','legacyCalculator','customActivityTypes','disabledActivityTypes','removedAsins'];
 function defaultWorkspace(){const now=TODAY;return{version:1,baseRows:[],added:[],patches:{},page:'schedule',anchor:now,anchorAuto:true,listPrice:239.99,referenceScope:'actual',month:now.slice(0,7),start:now.slice(0,7)+'-01',end:now,status:'all',view:'table',pageIndex:0,scenario:'bd',editRules:false,overrides:{},labels:{},formulas:{},density:'compact',activeAsin:DEFAULT_ASIN,selectedAsins:[DEFAULT_ASIN],activityFilter:'all',productSettings:{},trialOverridesByAsin:{},products:{},rules:null,extraInputs:[],ruleVersion:1};}
 function decodeCsvBytes(input){
   const bytes=input instanceof Uint8Array?input:new Uint8Array(input);if(bytes.length>2*1024*1024)throw Error('CSV超过2MB，请缩小数据范围。');
@@ -3873,7 +3923,7 @@ rangeUpdateMessage=function(events){
 const toolSite='https://jiarongxu494-dotcom.github.io/price-workbench-auto/';
 const toolGuide=document.createElement('aside');toolGuide.id='pw-tool-online-guide';toolGuide.className='pw-tool-online-guide';
 toolGuide.innerHTML='<div><b>首次使用：启动本地保存组件</b><p>下载并完整解压自动版启动包，双击“启动自动版.cmd”。组件安装在本机固定目录，随后连接数据库、添加ASIN抓价任务。</p><small>已有本地后台运行时可直接连接；如浏览器询问本地网络访问，请允许此工作台连接你的电脑。</small></div><a class="pw-button pw-primary" download="price-workbench-auto-windows.zip">下载 Windows 启动包</a>';
-toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.03/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
+toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.03-r2/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
 const toolPreviousSync=localSync;
 localSync=function(){toolPreviousSync();toolGuide.hidden=LOCAL_FROZEN||localConnected;if(!LOCAL_FROZEN&&!localConnected){$('pw-local-status').textContent='等待连接本地保存组件';$('pw-local-detail').textContent='先启动本地组件，再点击“连接电脑数据库”。首次使用可下载启动包。';localEmpty.querySelector('p').textContent='连接本地保存组件后，点击“开始编辑”上传自己的价格数据。';}};
 
@@ -4044,16 +4094,16 @@ window.addEventListener('click',async event=>{
     if(action==='remove-asin')askRemoveAsin(button.dataset.asin);
     if(action==='confirm-remove-asin'){
       if(!maintenance||LOCAL_FROZEN)return;const asin=removeAsinTarget;if($('pw-remove-asin-confirm').value.trim().toUpperCase()!==asin)throw Error('请输入正确的 ASIN 后再移除。');
-      button.disabled=true;try{await localWriteProject();await desktopRequest('backup');removeAsinData(asin);closeX('pw-management-dialog');renderAll();renderProducts();persist();}finally{button.disabled=false;}
+      button.disabled=true;try{await localWriteProject();await desktopRequest('backup');await autoRemoveTasks(asin);removeAsinData(asin);closeX('pw-management-dialog');renderAll();renderProducts();persist();}finally{button.disabled=false;}
     }
   }catch(error){const output=action?.startsWith('exit-')?$('pw-exit-edit-error'):$('pw-management-error');if(output)output.textContent=error.conflict?'其他窗口已保存数据，为避免覆盖，操作已停止。请先导出备份并重新读取电脑数据。':error.message;else alertMessage(error.message);}
 },true);
 
 // Automatic edition adds a local execution surface; pricing rules remain shared.
-const AUTO_RELEASE='20261203-auto-1';
+const AUTO_RELEASE='20261203-auto-r2';
 let autoStatus=null,autoJobId=null,autoPreview=null,autoPollTimer=null,autoBusy=false;
 if(!LOCAL_FROZEN){
-  root.insertAdjacentHTML('beforeend','<dialog id="pw-auto-dialog" class="pw-upgrade-dialog pw-auto-dialog" aria-label="中台导入与自动抓价" hidden></dialog><dialog id="pw-auto-preview" class="pw-upgrade-dialog pw-auto-dialog" aria-label="中台价格取数预览" hidden></dialog>');
+  root.insertAdjacentHTML('beforeend','<dialog id="pw-auto-dialog" class="pw-upgrade-dialog pw-auto-dialog" aria-label="中台导入与自动抓价" hidden></dialog><dialog id="pw-auto-preview" class="pw-upgrade-dialog pw-auto-dialog" aria-label="中台价格取数预览" hidden></dialog><dialog id="pw-auto-select" class="pw-upgrade-dialog pw-auto-select" aria-label="选择每日抓价产品" hidden></dialog>');
   const b=document.createElement('button');b.className='pw-button';b.dataset.auto='open';b.textContent='中台导入 / 自动抓价';localBar.querySelector('[data-local="reload"]').after(b);
 }
 async function autoRequest(action,data={}){return desktopRequest('auto/'+action,data);}
@@ -4068,13 +4118,23 @@ async function autoSaveBeforeRun(){
 function autoTaskList(){
   const el=$('pw-auto-tasks');if(!el||!autoStatus)return;
   const disabled=!maintenance?'disabled':'';
-  el.innerHTML=autoStatus.tasks.length?`<div class="pw-table-wrap"><table><thead><tr><th>ASIN / 店铺</th><th>状态 / 最近结果</th><th>下次执行（北京）</th><th>操作</th></tr></thead><tbody>${autoStatus.tasks.map(t=>`<tr><td><b>${escapeHtml(productName(t.asin))}</b><br><small>${t.asin} · US · ${escapeHtml(state.products?.[t.asin]?.store||'店铺随导入表更新')}</small><br><a href="${t.url}" target="_blank" rel="noopener">商品页</a></td><td>${t.enabled?'运行中':'已暂停'}<br><small>${autoTime(t.lastRunAt)}<br>${escapeHtml(t.lastMessage||'尚未执行')}</small></td><td>${autoTime(t.nextRunAt)}<br><small>每日02:00 / 08:00 / 20:00</small></td><td><div class="pw-auto-task-actions"><button class="pw-quiet-button" data-auto="run" data-auto-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>立即抓取</button><button class="pw-quiet-button" data-auto="pause" data-auto-id="${t.id}" data-enabled="${!t.enabled}" ${disabled}>${t.enabled?'暂停':'恢复'}</button><button class="pw-quiet-button pw-warn" data-auto="delete" data-auto-id="${t.id}" ${disabled}>删除任务</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="pw-empty">尚未添加抓价任务。输入 ASIN 后点“添加每日任务”。</div>';
+  el.innerHTML=autoStatus.tasks.length?`<div class="pw-table-wrap"><table><thead><tr><th>产品 / 店铺</th><th>最近结果</th><th>下次执行（北京）</th><th>操作</th></tr></thead><tbody>${autoStatus.tasks.map(t=>`<tr><td><b>${escapeHtml(productName(t.asin))}</b><br><small><a href="${t.url}" target="_blank" rel="noopener">${t.asin}</a> · ${escapeHtml(state.products?.[t.asin]?.store||'未填店铺')}</small></td><td><span class="${t.lastStatus==='failed'?'pw-warn':t.enabled?'pw-good':''}">${!t.enabled?'已暂停':t.lastStatus==='failed'?'未完成':t.lastStatus==='success'?'已更新':'待执行'}</span><br><small>${autoTime(t.lastRunAt)}<br>${escapeHtml(t.lastMessage||'到点自动抓取')}</small></td><td>${autoTime(t.nextRunAt)}</td><td><div class="pw-auto-task-actions"><button class="pw-quiet-button" data-auto="run" data-auto-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>立即抓取</button><button class="pw-quiet-button" data-auto="pause" data-auto-id="${t.id}" data-enabled="${!t.enabled}" ${disabled}>${t.enabled?'暂停':'恢复'}</button><button class="pw-quiet-button pw-warn" data-auto="delete" data-auto-id="${t.id}" ${disabled}>删除</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="pw-small">暂无任务。点击“添加每日抓价任务”选择已管理的 ASIN。</p>';
   const schedule=$('pw-auto-schedule');if(schedule)schedule.innerHTML=autoStatus.schedule.installed?'<span class="pw-good">已启用 Windows 定时 · 北京时间 02:00 / 08:00 / 20:00</span>':`<span class="pw-warn">定时尚未安装</span> <button class="pw-quiet-button" data-auto="register" ${disabled}>启用每日定时</button>`;
-  const downloads=$('pw-auto-download-path');if(downloads)downloads.textContent='原始价格表保存位置：'+autoStatus.downloadPath;
+  const downloads=$('pw-auto-download-path');if(downloads)downloads.textContent='当前保存到：'+autoStatus.downloadPath;
+  autoLoginStatus();
+}
+function autoLoginStatus(){
+  const el=$('pw-auto-login-status');if(!el||!autoStatus)return;
+  const active=autoStatus.jobs.find(job=>job.kind==='login'&&['queued','running'].includes(job.status));
+  const login=autoStatus.loginStatus;
+  el.className=active?'pw-small':login?.status==='connected'?'pw-good':'pw-small';
+  el.textContent=active?'正在检查，请查看打开的浏览器…':login?login.message+' · '+autoTime(login.checkedAt):'尚未检查';
 }
 function autoJobs(){
   const el=$('pw-auto-jobs');if(!el||!autoStatus)return;
-  el.innerHTML=autoStatus.jobs.slice(0,6).map(job=>`<div class="pw-auto-job"><div><b>${job.kind==='import'?'中台90天导入':job.kind==='login'?'中台登录':'前台抓价'} · ${escapeHtml(job.target.asin)}</b><small>${autoTime(job.createdAt)} · ${escapeHtml(job.stage)}</small>${['queued','running'].includes(job.status)?`<progress max="100" value="${job.progress||0}" aria-label="${escapeHtml(job.stage)}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">确认取数</button>`:''}${job.status==='success'?'<span class="pw-good">已保存</span>':''}${job.status==='failed'?'<span class="pw-warn">未完成</span>':''}</div>`).join('')||'<small class="pw-small">运行记录会显示真实阶段和结果。</small>';
+  el.innerHTML=autoStatus.jobs.slice(0,6).map(job=>`<div class="pw-auto-job"><div><b>${job.kind==='import'?'中台90天导入':job.kind==='login'?'中台登录':'每日抓价'} · ${escapeHtml(job.target.asin)}</b><small>${autoTime(job.createdAt)} · ${escapeHtml(job.stage)}</small>${['queued','running'].includes(job.status)?`<progress max="100" value="${job.progress||0}" aria-label="${escapeHtml(job.stage)}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">确认取数</button>`:''}${job.status==='success'?`<span class="pw-good">${job.kind==='login'?'已连接':job.fallback?'中台补取':'已保存'}</span>`:''}${job.status==='failed'?'<span class="pw-warn">未完成</span>':''}</div>`).join('')||'<small class="pw-small">暂无执行记录</small>';
+  const summary=$('pw-auto-log-summary');if(summary){const current=autoStatus.jobs.find(job=>['queued','running','preview'].includes(job.status));summary.textContent=current?'执行进度 · '+current.stage:'执行进度与最近结果';}
+  const currentBox=$('pw-auto-current');if(currentBox){const job=autoStatus.jobs.find(job=>['queued','running','preview'].includes(job.status));currentBox.hidden=!job;currentBox.innerHTML=job?`<div class="pw-auto-job"><div><b>${escapeHtml(job.stage)}</b>${job.status!=='preview'?`<progress max="100" value="${job.progress||0}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">预览并确认导入</button>`:''}</div>`:'';}
 }
 async function autoRefreshStatus(){
   autoStatus=await autoRequest('status');autoTaskList();autoJobs();
@@ -4084,9 +4144,33 @@ async function openAutoDialog(){
   if(LOCAL_FROZEN)return;
   if(!localConnected)throw Error('请先下载并启动自动版组件，点击“连接电脑数据库”。');
   autoStatus=await autoRequest('status');
-  showX('pw-auto-dialog',`<div class="pw-detail-head"><h2>中台导入 / 自动抓价</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><p id="pw-auto-schedule" class="pw-small"></p><div class="pw-auto-setup"><label>ASIN<input id="pw-auto-asin" list="pw-auto-asin-list" maxlength="10" value="${state.activeAsin||''}" placeholder="输入或选择 ASIN" ${maintenance?'':'disabled'}><datalist id="pw-auto-asin-list">${productAsins(state).map(asin=>`<option value="${asin}">${escapeHtml(productName(asin))}</option>`).join('')}</datalist></label><label>站点<select id="pw-auto-site" ${maintenance?'':'disabled'}><option value="US">美国 US</option><option disabled>其他站点：暂用手动导入</option></select></label><label>美国收货邮编<input id="pw-auto-postal" value="10001" maxlength="5" ${maintenance?'':'disabled'}></label></div><div class="pw-auto-download"><label>中台价格表下载目录<input id="pw-auto-directory" value="${escapeHtml(autoStatus.settings.downloadDir||'')}" placeholder="留空保存到系统“下载”文件夹" ${maintenance?'':'disabled'}></label><button class="pw-button" data-auto="save-settings" ${maintenance?'':'disabled'}>保存目录</button></div><small id="pw-auto-download-path" class="pw-small"></small><div class="pw-row pw-wrap pw-auto-main-actions"><button class="pw-button pw-primary" data-auto="import" ${maintenance?'':'disabled'}>导入中台近90天价格</button><button class="pw-button" data-auto="add" ${maintenance?'':'disabled'}>添加每日抓价任务</button></div><p class="pw-small">店铺读取导入表格。中台登录需钉钉在线；首次可能需扫码。抓价从任务启用日起记录，失败保留上次有效价格。</p><p id="pw-auto-error" class="pw-warn" role="alert"></p><p id="pw-auto-data-changed" class="pw-auto-notice" hidden>后台已更新价格。<button class="pw-quiet-button" data-auto="reload">读取最新数据</button></p><h3>每日任务</h3><div id="pw-auto-tasks"></div><details class="pw-auto-log" open><summary>执行进度与最近结果</summary><div id="pw-auto-jobs"></div></details><small class="pw-small">定时需电脑开机、联网并登录Windows；无需保持网页开启。页面价格属于抓取记录，券后价会标明估算依据。</small>`);
-  $('pw-auto-dialog').querySelector('.pw-auto-download').insertAdjacentHTML('beforebegin',`<details class="pw-auto-browser"><summary>中台登录网址与浏览器</summary><div class="pw-auto-setup"><label>浏览器<select id="pw-auto-browser">${option('msedge','Microsoft Edge',autoStatus.settings.browser||'msedge')}${option('chrome','Google Chrome',autoStatus.settings.browser||'msedge')}${option('custom','自定义 Chromium 浏览器',autoStatus.settings.browser||'msedge')}</select></label><label>自定义浏览器 exe 路径<input id="pw-auto-executable" value="${escapeHtml(autoStatus.settings.browserExecutable||'')}" placeholder="选Edge或Chrome时留空"></label></div><label>中台登录网址<input id="pw-auto-login-url" value="${escapeHtml(autoStatus.settings.loginUrl||'https://erp.topdon.com.cn/erp/#/wel/index')}"></label><label>已有登录的配置目录（可选）<input id="pw-auto-profile" value="${escapeHtml(autoStatus.settings.browserProfile||'')}" placeholder="留空使用自动版专用窗口；可粘贴浏览器个人资料路径"></label><p class="pw-small">可在 edge://version 或 chrome://version 查看“个人资料路径”。已有配置被占用或不允许自动化时会提示；不会关闭你的浏览器。留空时在专用窗口登录一次，之后复用登录。</p><div class="pw-row pw-wrap"><button class="pw-button" data-auto="save-browser" ${maintenance?'':'disabled'}>保存浏览器设置</button><button class="pw-button" data-auto="login" ${maintenance?'':'disabled'}>检查 / 登录中台</button></div></details>`);
+  const disabled=maintenance?'':'disabled',settings=autoStatus.settings,asins=productAsins(state);
+  showX('pw-auto-dialog',`<div class="pw-detail-head"><h2>中台导入 / 自动抓价</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><p id="pw-auto-schedule" class="pw-small"></p>
+    <details class="pw-auto-step pw-auto-browser"><summary><b>1</b> 连接设置 <small>首次检查，之后无需重复设置</small></summary><div class="pw-auto-form">
+      <label>中台浏览器<select id="pw-auto-browser" ${disabled}>${option('msedge','Microsoft Edge',settings.browser)}${option('chrome','Google Chrome',settings.browser)}${option('custom','其他 Chromium 浏览器',settings.browser)}</select></label>
+      <label>中台登录网址<input id="pw-auto-login-url" value="${escapeHtml(settings.loginUrl)}" ${disabled}></label>
+      <div class="pw-auto-inline pw-auto-wide"><button class="pw-button" data-auto="login" ${disabled}>检查 / 登录中台</button><span id="pw-auto-login-status" role="status"></span></div>
+      <details class="pw-auto-advanced pw-auto-wide"><summary>已有登录配置（可选）</summary><label>浏览器个人资料目录<input id="pw-auto-profile" value="${escapeHtml(settings.browserProfile||'')}" ${disabled}></label><small>在 edge://version 或 chrome://version 中复制“个人资料路径”，例如 C:\\Users\\用户名\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default。已自动填入的流量工具配置可直接使用；留空则首次登录一次。</small><label id="pw-auto-executable-label" ${settings.browser==='custom'?'':'hidden'}>浏览器程序 exe<input id="pw-auto-executable" value="${escapeHtml(settings.browserExecutable||'')}" ${disabled}></label></details>
+      <label class="pw-auto-wide">价格表下载目录<input id="pw-auto-directory" value="${escapeHtml(settings.downloadDir||'')}" placeholder="留空：使用这台电脑的“下载”文件夹" ${disabled}><small id="pw-auto-download-path"></small></label>
+      <div class="pw-auto-inline pw-auto-wide"><button class="pw-button" data-auto="save-settings" ${disabled}>保存设置</button><span id="pw-auto-settings-result" role="status"></span></div></div></details>
+    <section class="pw-auto-step"><h3><b>2</b> 选择产品</h3><div class="pw-auto-product-choice"><label>ASIN / 型号<select id="pw-auto-asin" ${disabled}>${asins.length?asins.map(asin=>option(asin,productName(asin)+' · '+asin,state.activeAsin)).join(''):'<option value="">请先新增产品</option>'}</select></label><button class="pw-button" data-auto="products">ASIN 管理</button><small id="pw-auto-target-note"></small></div></section>
+    <section class="pw-auto-step"><h3><b>3</b> 导入与每日任务</h3><div class="pw-row pw-wrap pw-auto-main-actions"><button class="pw-button pw-primary" data-auto="import" ${disabled}>导入中台近90天价格</button><button class="pw-button" data-auto="add" ${disabled}>添加每日抓价任务</button></div><p class="pw-small">前台失败时自动从中台补取当天价格，并标明来源；两边都无有效价格则保留原记录。</p><div id="pw-auto-current" hidden></div><p id="pw-auto-error" class="pw-warn" role="alert"></p><p id="pw-auto-data-changed" class="pw-auto-notice" hidden>后台已更新价格。<button class="pw-quiet-button" data-auto="reload">读取最新数据</button></p><div id="pw-auto-tasks"></div></section>
+    <details class="pw-auto-log"><summary id="pw-auto-log-summary">执行进度与最近结果</summary><div id="pw-auto-jobs"></div></details><small class="pw-small">定时需电脑开机、联网并登录 Windows；中台需钉钉在线。无需保持网页开启。</small>`);
+  autoTargetNote();
   autoTaskList();autoJobs();clearInterval(autoPollTimer);autoPollTimer=setInterval(()=>{if(!$('pw-auto-dialog')?.open){clearInterval(autoPollTimer);return;}autoRefreshStatus().catch(autoError);},2500);
+}
+function autoTarget(asin=$('pw-auto-asin')?.value){
+  if(!asin||!state.products?.[asin])throw Error('请先在 ASIN 管理中新增产品。');
+  const site=state.products[asin].site||'US';if(site!=='US')throw Error('此站点暂未适配自动抓取，请手动导入。');
+  return {asin,site,postalCode:'10001'};
+}
+function autoTargetNote(){const el=$('pw-auto-target-note');if(el)el.textContent='美国 US · 配送至纽约 10001（自动设置）';}
+async function autoSaveSettings(){
+  await autoRequest('settings',{browser:$('pw-auto-browser').value,browserExecutable:$('pw-auto-executable').value,loginUrl:$('pw-auto-login-url').value,browserProfile:$('pw-auto-profile').value,downloadDir:$('pw-auto-directory').value});
+}
+function autoSelectTasks(){
+  const active=new Set(autoStatus.tasks.map(t=>t.asin));
+  showX('pw-auto-select',`<div class="pw-detail-head"><h2>添加每日抓价任务</h2><button class="pw-quiet-button" data-auto="close-select">取消</button></div><p class="pw-small">选择 ASIN 管理中已有的产品。每日北京时间 02:00 / 08:00 / 20:00 执行。</p><div class="pw-auto-choices">${productAsins(state).map(asin=>`<label><input type="checkbox" data-auto-select-asin="${asin}" ${active.has(asin)?'disabled':asin===$('pw-auto-asin').value?'checked':''}><span><b>${escapeHtml(productName(asin))}</b><small>${asin} · 美国 US${active.has(asin)?' · 已有任务':''}</small></span></label>`).join('')}</div><p id="pw-auto-select-error" class="pw-warn" role="alert"></p><button class="pw-button pw-primary" data-auto="confirm-add">添加所选任务</button>`);
 }
 async function autoReadLatest(){
   if(maintenance){await localWriteProject();if(localChanged())throw Error('还有修改待保存，请完成保存后读取最新数据。');}
@@ -4100,28 +4184,57 @@ async function showAutoPreview(id,refresh=false){
   showX('pw-auto-preview',`<div class="pw-detail-head"><h2>确认中台价格取数</h2><button class="pw-quiet-button" data-auto="close-preview">返回</button></div><p><b>${autoPreview.preview.length} 天实际价格</b> · ${conflicts} 天与已保存实际记录不同。新实际会覆盖同日计划。</p>${autoPreview.missing?.length?`<p class="pw-warn">中台缺失区间：${autoPreview.missing.map(r=>r.join(' 至 ')).join('；')}</p>`:''}<p class="pw-small">冲突日期默认保留原值，可改为采用中台或手动填写。人工细分的 BD / PED / LD 默认保留，勾选后才使用中台活动标签。</p><div class="pw-row pw-wrap"><button class="pw-quiet-button" data-auto="all-incoming">全部采用中台价格</button><button class="pw-quiet-button" data-auto="all-current">冲突保留原值</button></div><div class="pw-table-wrap pw-auto-preview-table"><table><thead><tr><th>日期 / 店铺</th><th>当前价格 / 活动</th><th>中台成交价 / 挂价</th><th>取数</th><th>最终成交价 / 活动</th></tr></thead><tbody>${autoPreview.preview.map((p,i)=>`<tr data-auto-preview-row="${i}" class="${p.conflict?'pw-auto-conflict':''}"><td><b>${p.incoming.date}</b><br><small>${escapeHtml(p.incoming.store||'未提供店铺')}<br>${p.incoming.sourceTime.slice(11)}</small></td><td>${p.current?`${money(p.current.price)} · ${escapeHtml(p.current.type||'平销')}<br><small>${recordStatus(p.current)==='plan'?'原计划 → 将转为实际':'实际'}</small>`:'新增'}</td><td><b>${money(p.incoming.price)}</b> / ${money(p.incoming.list)}<br><small>${escapeHtml(p.incoming.type)}</small></td><td><select data-auto-choice="${i}"><option value="incoming" ${p.defaultChoice==='incoming'?'selected':''}>采用中台</option>${p.current?`<option value="current" ${p.defaultChoice==='current'?'selected':''}>保留当前</option>`:''}<option value="manual">手动修改</option></select></td><td><input type="number" step="0.01" min="0.01" data-auto-price="${i}" value="${p.incoming.price}" aria-label="${p.incoming.date} 最终成交价"><select data-auto-type="${i}">${[...new Set([p.current?.type,p.incoming.type,...PROMO_TYPES].filter(Boolean))].map(t=>option(t,t,p.preserveType?p.current.type:p.incoming.type)).join('')}</select>${p.preserveType?`<label class="pw-auto-keep-type"><input type="checkbox" data-auto-incoming-type="${i}">采用中台 ${escapeHtml(p.incoming.type)} 标签</label>`:''}</td></tr>`).join('')}</tbody></table></div><p id="pw-auto-preview-error" class="pw-warn" role="alert"></p><div class="pw-row pw-wrap"><button class="pw-button" data-auto="refresh-preview">刷新取数预览</button><button class="pw-button pw-primary" data-auto="commit-import">确认导入所选价格</button></div>`);
   if(autoPreview.issues?.length||autoPreview.missingDays?.length)$('pw-auto-preview').querySelector('.pw-auto-preview-table').insertAdjacentHTML('beforebegin',`<details class="pw-auto-log"><summary>缺失 / 无效记录说明${autoPreview.missingDays?.length?' · '+autoPreview.missingDays.length+'天无有效价格':''}</summary>${autoPreview.missingDays?.length?`<p class="pw-warn">未补写：${autoPreview.missingDays.join('、')}</p>`:''}${(autoPreview.issues||[]).map(text=>`<p class="pw-small">${escapeHtml(text)}</p>`).join('')}</details>`);
 }
-const autoProductRender=renderProducts;
-renderProducts=function(){autoProductRender();const dialog=$('pw-products-dialog'),table=dialog.querySelector('table');if(!table)return;
-  const header=[...table.querySelectorAll('thead th')].find(th=>th.textContent.trim()==='业务时区');if(header)header.textContent='站点 / 高级时区';
-  for(const select of table.querySelectorAll('[data-product-field="timezone"]')){const asin=select.dataset.product;select.closest('td').innerHTML=`<label class="pw-auto-site-label">美国 US</label><details class="pw-auto-timezone"><summary>时区</summary>${select.outerHTML}</details>`;}
+renderProducts=function(){
+  syncImportedStores(allRows(),state.products);const rows=allRows(),disabled=maintenance&&!LOCAL_FROZEN?'':'disabled';
+  showX('pw-products-dialog',`<div class="pw-detail-head"><h2>ASIN 管理</h2><button class="pw-button" data-auto="close-products">关闭</button></div><div class="pw-table-wrap"><table class="pw-auto-products-table"><thead><tr><th>ASIN</th><th>型号名称</th><th>参考价 $</th><th>平销价 $<small>留空取最近平销价</small></th><th>站点<small>抓取配送地区</small></th><th>店铺</th><th>价格记录</th><th>操作</th></tr></thead><tbody>${productAsins(state).map(asin=>{const p=state.products[asin],data=rows.filter(r=>rowAsin(r)===asin),dates=data.map(r=>r.date).sort();return `<tr><td><b>${asin}</b></td><td><input data-product="${asin}" data-product-field="name" value="${escapeHtml(p.name||asin)}" aria-label="${asin} 型号名称" maxlength="80" ${disabled}></td><td><input type="number" min="0.01" step="0.01" data-product="${asin}" data-product-field="listPrice" value="${asin===state.activeAsin?state.listPrice??'':state.productSettings[asin]?.listPrice??''}" ${disabled}></td><td><input type="number" min="0.01" step="0.01" data-product="${asin}" data-product-field="regularPrice" value="${p.regularPrice??''}" placeholder="自动取最近记录" ${disabled}></td><td><select data-product="${asin}" data-product-field="site" ${disabled}>${option('US','美国 US',p.site||'US')}</select><small>纽约 10001</small></td><td><input data-management-store="${asin}" value="${escapeHtml(p.store||'')}" maxlength="80" aria-label="${asin} 默认店铺" ${disabled}></td><td><b>${data.length} 条</b>${dates.length?`<small>${dates[0]}<br>至 ${dates.at(-1)}</small>`:''}</td><td><button class="pw-button pw-danger-button" data-management="remove-asin" data-asin="${asin}" ${disabled}>移除</button></td></tr>`;}).join('')}</tbody></table></div><h3>新增产品</h3><div class="pw-auto-new-product"><label>ASIN<input id="pw-new-asin" maxlength="10" ${disabled}></label><label>型号名称<input id="pw-new-name" maxlength="80" ${disabled}></label><label>参考价 $<input id="pw-new-list" type="number" min="0.01" step="0.01" ${disabled}></label><label>平销价 $<input id="pw-new-regular" type="number" min="0.01" step="0.01" placeholder="留空自动取最近平销价" ${disabled}></label><label>站点<select id="pw-new-site" ${disabled}><option value="US">美国 US · 10001</option></select></label><label>店铺<input id="pw-new-store" maxlength="80" ${disabled}></label></div><div class="pw-auto-inline"><button class="pw-button pw-primary" data-x="create-product" ${disabled}>新增产品</button><span class="pw-small">新增后可选用；当前查看的 ASIN 保持不变。</span></div><p class="pw-small">修改自动保存到本机。移除前自动备份。</p><p id="pw-products-error" class="pw-warn" role="alert"></p>`);
 };
+makeProduct=function(){
+  if(!canEdit())return;const asin=$('pw-new-asin').value.trim().toUpperCase(),name=$('pw-new-name').value.trim()||asin,list=$('pw-new-list').value,regular=$('pw-new-regular').value;
+  if(!validAsin(asin)||list&&parseMoney(list)===null||regular&&parseMoney(regular)===null){$('pw-products-error').textContent='请填写10位 ASIN；价格须大于0，也可留空。';return;}
+  if(productAsins(state).includes(asin)){$('pw-products-error').textContent='该 ASIN 已存在，请直接修改上方记录。';return;}
+  captureProductSettings(state);state.products[asin]={asin,name,site:'US',currency:'USD',timezone:'America/Los_Angeles',deliveryPostalCode:'10001',regularPrice:parseMoney(regular),store:$('pw-new-store').value.trim(),archived:false};
+  state.productSettings[asin]={...emptyProduct(asin),listPrice:parseMoney(list)};persist('新增 ASIN '+asin);renderAll();renderProducts();
+};
+const autoAskRemove=askRemoveAsin;
+askRemoveAsin=function(asin){autoAskRemove(asin);const note=$('pw-management-dialog').querySelector('.pw-download-note');if(note)note.textContent='移除前自动备份，并删除此 ASIN 的抓价任务。';};
+async function autoRemoveTasks(asin){if(!localConnected)return;const status=await autoRequest('status');for(const task of status.tasks.filter(t=>t.asin===asin))await autoRequest('task-delete',{id:task.id});}
+const autoTypeSync=syncRuleLibrary;
+syncRuleLibrary=function(){autoTypeSync();const disabled=new Set(state.disabledActivityTypes||[]);PROMO_TYPES.splice(0,PROMO_TYPES.length,...PROMO_TYPES.filter(type=>!disabled.has(type)));};syncRuleLibrary();
+addActivityType=function(){
+  if(!maintenance||LOCAL_FROZEN)return;
+  showX('pw-management-dialog',`<div class="pw-detail-head"><h2>管理活动类型</h2><button class="pw-quiet-button" data-management="close">关闭</button></div><div class="pw-auto-inline"><label>新增名称<input id="pw-new-activity" maxlength="60" placeholder="例如：店铺促销"></label><button class="pw-button pw-primary" data-auto="type-add">添加</button></div><div class="pw-auto-types">${(state.customActivityTypes||[]).filter(t=>!(state.disabledActivityTypes||[]).includes(t)).map(t=>`<span>${escapeHtml(t)}<button class="pw-quiet-button pw-warn" data-auto="type-delete" data-type="${escapeHtml(t)}" aria-label="删除活动类型 ${escapeHtml(t)}">删除</button></span>`).join('')||'<p class="pw-small">暂无自定义类型</p>'}</div><p class="pw-small">内置类型保留。删除自定义选项不会删除历史价格或计算规则。</p><p id="pw-management-error" class="pw-warn" role="alert"></p>`);
+};
+function autoTypeOptions(select,value,keep=false){if(!select)return;select.innerHTML=PROMO_TYPES.map(t=>option(t,t,value)).join('')+(keep&&!PROMO_TYPES.includes(value)?option(value,value+'（已移除选项）',value):'');if(!select.value)select.value='平销';}
 const autoOpenEditor=openEditor;
-openEditor=function(id){autoOpenEditor(id);if(!id||LOCAL_FROZEN||!localConnected)return;const row=allRows().find(r=>r.id===id);if(!row)return;
+openEditor=function(id){autoOpenEditor(id);const manage=$('pw-editor').querySelector('[data-management="new-type"]');if(manage){delete manage.dataset.management;manage.dataset.auto='types';manage.textContent='管理类型';}const existing=allRows().find(r=>r.id===id);autoTypeOptions($('pw-edit-type'),existing?.type||$('pw-edit-type')?.value||'平销',!!existing);if(!id||LOCAL_FROZEN||!localConnected)return;const row=existing;if(!row)return;
   const host=$('pw-editor');host.querySelector('#pw-auto-snapshots')?.remove();host.insertAdjacentHTML('beforeend',`<section id="pw-auto-snapshots" class="pw-auto-snapshots"><h3>当日抓取明细</h3><small>读取中…</small></section>`);
   autoRequest('snapshots',{asin:rowAsin(row),date:row.date}).then(({items})=>{const el=$('pw-auto-snapshots');if(!el||editorId!==id)return;
     el.innerHTML=`<h3>当日抓取明细</h3>${row.planMismatch?`<p class="pw-warn"><b>请检查价格</b> · 原计划 ${money(row.plannedBefore?.price)}，抓取 ${money(row.price)}</p>`:''}${row.priceBasis?`<p class="pw-small">${escapeHtml(row.priceBasis)}</p>`:''}${items.length?items.map(s=>`<div class="pw-auto-snapshot"><small>${s.sourceTime} ${s.sourceTimezone||''}<br>北京时间 ${autoTime(s.sourceTime.endsWith('Z')||/[+-]\d\d:\d\d$/.test(s.sourceTime)?s.sourceTime:s.sourceTime+'+08:00')} · ${escapeHtml(s.source||'')}${s.slot?' · '+s.slot+'定时':''}</small><span>${s.captureStatus==='failed'?`<b class="pw-warn">抓取失败</b> ${escapeHtml(s.error||'')}`:`挂价 ${money(s.list)} · 成交/估算 ${money(s.price)} · ${escapeHtml(s.type||'待确认')}${s.ranks?.length?`<br><small>${s.ranks.map(r=>'#'+r.rank+' '+escapeHtml(r.name)).join('；')}</small>`:''}${s.needsReview?'<small class="pw-warn">活动或优惠条件待核对</small>':''}`}</span></div>`).join(''):'<small>此日期没有自动版抓取快照；原导入时间 '+escapeHtml(row.sourceTime||'未提供')+'。</small>'}`;
   }).catch(error=>{const el=$('pw-auto-snapshots');if(el)el.textContent=error.message;});
 };
 const autoRecords=renderRecords;
-renderRecords=function(){autoRecords();const byId=new Map(allRows().map(r=>[r.id,r]));for(const tr of $('pw-records').querySelectorAll('tr[data-record]')){const row=byId.get(tr.dataset.record);if(row?.planMismatch){tr.classList.add('pw-auto-price-warning');tr.querySelector('[data-record-field="price"]')?.insertAdjacentHTML('afterend','<small class="pw-warn">请检查价格</small>');}}};
+renderRecords=function(){autoRecords();const add=root.querySelector('[data-action="add"]');if(add)add.textContent='手动新增记录';const byId=new Map(allRows().map(r=>[r.id,r]));for(const tr of $('pw-records').querySelectorAll('tr[data-record]')){const row=byId.get(tr.dataset.record);if(row)autoTypeOptions(tr.querySelector('select[data-record-field="type"]'),row.type||'平销',true);if(row?.planMismatch){tr.classList.add('pw-auto-price-warning');tr.querySelector('[data-record-field="price"]')?.insertAdjacentHTML('afterend','<small class="pw-warn">请检查价格</small>');}}};
 window.addEventListener('change',event=>{
   const target=event.target;
+  if(target.id==='pw-auto-browser')$('pw-auto-executable-label').hidden=target.value!=='custom';
+  if(target.id==='pw-auto-asin')autoTargetNote();
   if(target.dataset.autoPrice!==undefined||target.dataset.autoType!==undefined){const i=target.dataset.autoPrice??target.dataset.autoType;root.querySelector(`[data-auto-choice="${i}"]`).value='manual';}
 },true);
 window.addEventListener('click',async event=>{
   const button=event.target.closest('[data-auto]');if(!button||!root.contains(button))return;event.preventDefault();event.stopImmediatePropagation();
   const action=button.dataset.auto;try{
     if(action==='open')return await openAutoDialog();
+    if(action==='products'){renderProducts();return;}
+    if(action==='close-products'){closeX('pw-products-dialog');if($('pw-auto-dialog')?.open)await openAutoDialog();return;}
+    if(action==='types'){addActivityType();return;}
+    if(action==='type-add'||action==='type-delete'){
+      if(!maintenance||LOCAL_FROZEN)return;
+      const type=canonicalActivityType(action==='type-add'?$('pw-new-activity').value:button.dataset.type);if(!type||type.length>60)throw Error('请输入1至60字的活动名称。');
+      if(action==='type-add'){state.customActivityTypes=[...new Set([...(state.customActivityTypes||[]),type])];state.disabledActivityTypes=(state.disabledActivityTypes||[]).filter(t=>t!==type);}
+      else{state.customActivityTypes=(state.customActivityTypes||[]).filter(t=>t!==type);state.disabledActivityTypes=[...new Set([...(state.disabledActivityTypes||[]),type])];}
+      syncRuleLibrary();renderFilters();renderRecords();autoTypeOptions($('pw-edit-type'),editorId?allRows().find(r=>r.id===editorId)?.type||'平销':$('pw-edit-type')?.value||'平销',!!editorId);persist('修改自定义活动类型');addActivityType();return;
+    }
+    if(action==='close-select')return closeX('pw-auto-select');
     if(action==='close'){clearInterval(autoPollTimer);return closeX('pw-auto-dialog');}
     if(action==='close-preview')return closeX('pw-auto-preview');
     if(action==='reload')return await autoReadLatest();
@@ -4134,22 +4247,25 @@ window.addEventListener('click',async event=>{
       clearTimeout(localAutoTimer);localPending=null;localError='';await localReload(true);closeX('pw-auto-preview');await openAutoDialog();return;
     }
     await autoSaveBeforeRun();
-    if(action==='save-browser'||action==='login'){
-      await autoRequest('settings',{browser:$('pw-auto-browser').value,browserExecutable:$('pw-auto-executable').value,loginUrl:$('pw-auto-login-url').value,browserProfile:$('pw-auto-profile').value});
-      if(action==='login')await autoRequest('login',{asin:$('pw-auto-asin').value,site:$('pw-auto-site').value,postalCode:$('pw-auto-postal').value});
+    if(action==='save-settings'||action==='login'){
+      await autoSaveSettings();
+      if(action==='login')await autoRequest('login',autoTarget());
+      else $('pw-auto-settings-result').textContent='已保存';
     }
-    if(action==='save-settings'){await autoRequest('settings',{downloadDir:$('pw-auto-directory').value});}
-    if(action==='add'){await autoRequest('task-save',{asin:$('pw-auto-asin').value,site:$('pw-auto-site').value,postalCode:$('pw-auto-postal').value});}
+    if(action==='add'){autoSelectTasks();return;}
+    if(action==='confirm-add'){
+      const asins=[...$('pw-auto-select').querySelectorAll('[data-auto-select-asin]:checked')].map(el=>el.dataset.autoSelectAsin);if(!asins.length)throw Error('请至少选择一个尚未添加任务的 ASIN。');
+      for(const asin of asins)await autoRequest('task-save',autoTarget(asin));closeX('pw-auto-select');
+    }
     if(action==='import'){
-      await autoRequest('settings',{downloadDir:$('pw-auto-directory').value});
-      await autoRequest('import',{asin:$('pw-auto-asin').value,site:$('pw-auto-site').value,postalCode:$('pw-auto-postal').value});
+      await autoSaveSettings();await autoRequest('import',autoTarget());
     }
     if(action==='run')await autoRequest('run',{id:button.dataset.autoId});
     if(action==='pause')await autoRequest('task-pause',{id:button.dataset.autoId,enabled:button.dataset.enabled==='true'});
     if(action==='delete'&&confirm('删除该抓价任务？已保存价格和抓取明细保留。'))await autoRequest('task-delete',{id:button.dataset.autoId});
     if(action==='register')await autoRequest('register');
     $('pw-auto-error').textContent='';await autoRefreshStatus();
-  }catch(error){const el=$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
+  }catch(error){const el=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-management-dialog')?.open?$('pw-management-error'):$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
 },true);
 if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
 
