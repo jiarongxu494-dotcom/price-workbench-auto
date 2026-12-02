@@ -1,0 +1,567 @@
+"""Local-only automation state and revision-safe price ingestion."""
+import copy
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import uuid
+from datetime import datetime, date, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+from storage import Conflict
+
+BEIJING = timezone(timedelta(hours=8))
+SLOTS = ("02:00", "08:00", "20:00")
+SITES = {"US": {"domain": "www.amazon.com", "timezone": "America/Los_Angeles", "currency": "USD"}}
+ASIN = re.compile(r"^[A-Z0-9]{10}$")
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def stamp():
+    return now().isoformat()
+
+
+def money(value):
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        result = float(re.sub(r"[,$\s]", "", str(value)))
+        return round(result, 2) if 0 < result < 10000000 else None
+    except (ValueError, TypeError):
+        return None
+
+
+def actual(row):
+    return "计划" not in str(row.get("note", "")) and row.get("status") != "plan"
+
+
+def capture_order(row):
+    try:
+        value = datetime.fromisoformat(str(row.get('sourceTime') or row['date']).replace('Z', '+00:00'))
+        return (value if value.tzinfo else value.replace(tzinfo=BEIJING)).timestamp()
+    except (ValueError, TypeError, KeyError):
+        return 0
+
+
+def rows_of(project):
+    state = project["state"]
+    return [{**r, **state.get("patches", {}).get(r["id"], {})}
+            for r in state.get("baseRows", []) + state.get("added", [])
+            if not state.get("patches", {}).get(r["id"], {}).get("_deleted")]
+
+
+def split_ranges(end):
+    finish = date.fromisoformat(end)
+    first = finish - timedelta(days=89)
+    return [((first + timedelta(days=i * 30)).isoformat(),
+             (first + timedelta(days=i * 30 + 29)).isoformat()) for i in range(3)]
+
+
+def default_downloads():
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+                return Path(os.path.expandvars(winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0])).resolve()
+        except OSError:
+            pass
+    return Path.home() / "Downloads"
+
+
+def parse_reports(files, asin, site, ranges):
+    """Read the real ERP schema, including exports with incorrect sheet dimensions."""
+    from openpyxl import load_workbook
+    captures, missing, issues = [], [], []
+    aliases = {"asin": ["asin", "子asin"], "time": ["抓取时间", "采集时间"],
+               "price": ["实际成交价", "成交价"], "list": ["实际挂价", "挂价"],
+               "eventPrice": ["实际活动价", "活动价"], "type": ["活动类型", "价格类型"],
+               "store": ["店铺", "店铺名称"], "site": ["站点"], "name": ["型号", "产品名称"]}
+    for index, filename in enumerate(files):
+        if not filename:
+            missing.append(ranges[index])
+            continue
+        workbook = load_workbook(filename, read_only=True, data_only=True)
+        count = 0
+        try:
+            sheet = workbook.active
+            sheet.reset_dimensions()
+            source = iter(sheet.values)
+            mapping = None
+            for line in range(1, 11):
+                values = next(source, None)
+                if values is None:
+                    break
+                normalized = [str(v or "").strip().lower() for v in values]
+                candidate = {key: next((normalized.index(a) for a in names if a in normalized), -1)
+                             for key, names in aliases.items()}
+                if candidate["asin"] >= 0 and candidate["time"] >= 0 and candidate["price"] >= 0:
+                    mapping = candidate
+                    break
+            if mapping is None:
+                raise ValueError("中台导出表未找到 ASIN、抓取时间和实际成交价列，请检查报表类型。")
+            for offset, cells in enumerate(source, line + 1):
+                def get(key):
+                    pos = mapping[key]
+                    return cells[pos] if 0 <= pos < len(cells) else None
+                row_asin = str(get("asin") or "").strip().upper()
+                if row_asin != asin:
+                    continue
+                row_site = str(get("site") or site).strip().upper()
+                if row_site != site:
+                    issues.append(f"第{offset}行站点{row_site}不匹配，已跳过")
+                    continue
+                value = get("time")
+                try:
+                    capture_time = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("/", "-").strip())
+                except (ValueError, TypeError):
+                    issues.append(f"第{offset}行抓取时间无效，已跳过")
+                    continue
+                day = capture_time.date().isoformat()
+                if not ranges[index][0] <= day <= ranges[index][1]:
+                    continue
+                price = money(get("price"))
+                if price is None:
+                    issues.append(f"{day} 无有效成交价，未补零")
+                    continue
+                event = str(get("type") or "平销").strip()
+                captures.append({"asin": asin, "date": day, "price": price, "list": money(get("list")),
+                                 "type": event, "event": "" if event == "平销" else event,
+                                 "eventPrice": money(get("eventPrice")), "store": str(get("store") or "").strip(),
+                                 "sourceTime": capture_time.isoformat(timespec="seconds"),
+                                 "sourceTimezone": "中台导出时间（原始值）", "site": site,
+                                 "name": str(get("name") or asin).strip(), "source": "中台导出", "note": ""})
+                count += 1
+        finally:
+            workbook.close()
+        if not count:
+            missing.append(ranges[index])
+    by_time = {}
+    for capture in captures:
+        key = (capture["asin"], capture["sourceTime"])
+        if key in by_time and by_time[key]["price"] != capture["price"]:
+            raise ValueError("同一抓取时间出现不同价格，请手动上传原始表核对。")
+        by_time[key] = capture
+    return sorted(by_time.values(), key=lambda r: r["sourceTime"]), missing, issues
+
+
+def build_preview(project, captures):
+    existing = rows_of(project)
+    latest = {}
+    for row in captures:
+        key = row["asin"] + "|" + row["date"]
+        if key not in latest or row["sourceTime"] > latest[key]["sourceTime"]:
+            latest[key] = row
+    preview = []
+    for key, incoming in sorted(latest.items()):
+        matches = [r for r in existing if r.get("asin") == incoming["asin"] and r["date"] == incoming["date"]]
+        current = max(matches, key=lambda r: (actual(r), r.get("sourceTime", "")), default=None)
+        conflict = bool(current and actual(current) and any(
+            current.get(k) != incoming.get(k) for k in ("price", "list", "type")))
+        preview.append({"key": key, "incoming": incoming, "current": current, "conflict": conflict,
+                        "defaultChoice": "current" if conflict else "incoming",
+                        "preserveType": bool(current and actual(current) and current.get("type") not in ("", "平销", "7DD", None)
+                                             and incoming.get("type") in ("平销", "7DD"))})
+    return preview
+
+
+def merge_prices(project, prices, capture=False):
+    result = copy.deepcopy(project)
+    state = result["state"]
+    state.setdefault("patches", {})
+    state.setdefault("added", [])
+    state.setdefault("products", {})
+    state.setdefault("productSettings", {})
+    state["sample"] = False
+    for price in prices:
+        asin, day = price["asin"], price["date"]
+        matches = [r for r in rows_of(result) if r.get("asin") == asin and r["date"] == day]
+        before = max(matches, key=lambda r: (actual(r), r.get("sourceTime", "")), default=None)
+        incoming = {k: v for k, v in price.items() if k not in ("name", "id")}
+        incoming.update(note="", month=day[:7])
+        if before and capture:
+            if capture_order(before) > capture_order(incoming):
+                continue
+            if before.get("type") not in (None, "", "平销", "7DD") and incoming.get("type") in ("平销", "7DD", "待确认"):
+                incoming["type"] = before["type"]
+                incoming["event"] = before.get("event", before["type"])
+                incoming["activityNeedsReview"] = True
+            planned = before if not actual(before) else before.get('plannedBefore')
+            if planned:
+                incoming["plannedBefore"] = planned
+                incoming["planMismatch"] = money(planned.get("price")) != money(incoming.get("price"))
+        if before:
+            if not incoming.get("store"):
+                incoming["store"] = before.get("store", "")
+            state["patches"].setdefault(before["id"], {}).update(incoming)
+            for duplicate in matches:
+                if duplicate["id"] != before["id"]:
+                    state["patches"].setdefault(duplicate["id"], {})["_deleted"] = True
+        else:
+            state["added"].append({**incoming, "id": "auto-" + uuid.uuid4().hex})
+        product = state["products"].setdefault(asin, {"asin": asin, "name": price.get("name") or asin,
+                                                      "site": "US", "currency": "USD", "timezone": SITES["US"]["timezone"], "archived": False})
+        if incoming.get("store"):
+            product["store"] = incoming["store"]
+        state["productSettings"].setdefault(asin, {"listPrice": None, "overrides": {}, "labels": {}, "formulas": {}})
+        state["removedAsins"] = [a for a in state.get("removedAsins", []) if a != asin]
+    return result
+
+
+class Automation:
+    def __init__(self, database, root):
+        self.db, self.root = database, Path(root).resolve()
+        self.directory = database.directory
+        self.jobs_dir = self.directory / "jobs"
+        self.jobs_dir.mkdir(exist_ok=True)
+        self.worker_lock = threading.Lock()
+        with self.db.connect() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_config(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_tasks(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_jobs(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_snapshots(id TEXT PRIMARY KEY,asin TEXT,day TEXT,time TEXT,payload TEXT NOT NULL)")
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_slots(id TEXT PRIMARY KEY,time TEXT NOT NULL)")
+        for job in self.list_json("auto_jobs"):
+            if job["status"] in ("queued", "running"):
+                self.update_job(job["id"], status="failed", stage="上次执行被中断，请重试", finishedAt=stamp())
+
+    def list_json(self, table):
+        assert table in ("auto_tasks", "auto_jobs")
+        with self.db.connect() as conn:
+            return [json.loads(r[0]) for r in conn.execute(f"SELECT payload FROM {table}")]
+
+    def put(self, table, key, value):
+        assert table in ("auto_tasks", "auto_jobs", "auto_config")
+        with self.db.lock, self.db.connect() as conn:
+            conn.execute(f"INSERT INTO {table} VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload", (key, json.dumps(value, ensure_ascii=False)))
+
+    def config(self):
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT payload FROM auto_config WHERE id='settings'").fetchone()
+        traffic_profile = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'TOPDON-TrafficSync' / 'EdgeProfile'
+        defaults = {"downloadDir": "", "browser": "msedge", "loginUrl": "https://erp.topdon.com.cn/erp/#/wel/index",
+                    "browserProfile": str(traffic_profile) if traffic_profile.is_dir() else "", "browserExecutable": ""}
+        return {**defaults, **(json.loads(row[0]) if row else {})}
+
+    def get_job(self, job_id):
+        if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
+            raise ValueError("任务记录不存在。")
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT payload FROM auto_jobs WHERE id=?", (job_id,)).fetchone()
+        if not row:
+            raise ValueError("任务记录不存在。")
+        return json.loads(row[0])
+
+    def update_job(self, job_id, **changes):
+        with self.db.lock:
+            job = self.get_job(job_id)
+            job.update(changes)
+            self.put("auto_jobs", job_id, job)
+        return job
+
+    def task(self, task_id):
+        result = next((t for t in self.list_json("auto_tasks") if t["id"] == task_id and not t.get("deleted")), None)
+        if not result:
+            raise ValueError("抓取任务不存在或已删除。")
+        return result
+
+    def validate_target(self, data):
+        asin = str(data.get("asin", "")).strip().upper()
+        site = str(data.get("site", "US")).upper()
+        if not ASIN.fullmatch(asin):
+            raise ValueError("请输入10位 ASIN。")
+        if site not in SITES:
+            raise ValueError("自动抓取首版仅启用美国站。其他站点请手动导入。")
+        postal = str(data.get("postalCode", "10001")).strip()
+        if not re.fullmatch(r"\d{5}", postal):
+            raise ValueError("请输入5位美国收货邮编。")
+        return {"asin": asin, "site": site, "postalCode": postal}
+
+    def save_task(self, data):
+        target = self.validate_target(data)
+        task_id = data.get("id")
+        previous = self.task(task_id) if task_id else {}
+        if not previous and any(t["asin"] == target["asin"] and t["site"] == target["site"] and not t.get("deleted") for t in self.list_json("auto_tasks")):
+            raise ValueError("此 ASIN 已有抓取任务，请编辑现有任务。")
+        task_id = task_id or uuid.uuid4().hex
+        task = {**previous, **target, "id": task_id, "enabled": bool(data.get("enabled", True)),
+                "createdAt": previous.get("createdAt", stamp()), "updatedAt": stamp(),
+                "startDate": previous.get("startDate", now().astimezone(BEIJING).date().isoformat())}
+        self.put("auto_tasks", task_id, task)
+        return task
+
+    def snapshots(self, asin, day):
+        with self.db.connect() as conn:
+            return [json.loads(r[0]) for r in conn.execute("SELECT payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
+
+    def record_snapshot(self, row, status="success", error=None, slot=None):
+        identity = hashlib.sha256((row["asin"] + row["sourceTime"] + row.get("source", "")).encode()).hexdigest()
+        payload = {**row, "captureStatus": status, "error": error, "slot": slot}
+        with self.db.connect() as conn:
+            conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
+
+    def start(self, kind, target, task_id=None, slot=None):
+        self.validate_target(target)
+        if not self.db.load()["project"]:
+            raise ValueError("请先连接电脑数据库并保存项目，再执行导入或抓价。")
+        job_id = uuid.uuid4().hex
+        job = {"id": job_id, "kind": kind, "target": target, "taskId": task_id, "slot": slot,
+               "status": "queued", "stage": "排队中", "createdAt": stamp(), "progress": 0}
+        with self.db.lock:
+            if any(j["status"] in ("queued", "running") for j in self.list_json("auto_jobs")):
+                raise ValueError("有任务正在执行，请完成后再试。")
+            self.put("auto_jobs", job_id, job)
+        threading.Thread(target=self.execute, args=(job_id,), daemon=True).start()
+        return job
+
+    def node_runtime(self):
+        bundled = self.root / "runtime" / "node.exe"
+        if bundled.is_file():
+            return str(bundled)
+        import shutil
+        node = shutil.which("node")
+        if not node:
+            raise ValueError("缺少自动版 Node 组件，请完整解压启动包。")
+        return node
+
+    def execute(self, job_id):
+        with self.worker_lock:
+            job = self.update_job(job_id, status="running", stage="启动独立浏览器", progress=2)
+            target = job["target"]
+            folder = self.jobs_dir / job_id
+            folder.mkdir(exist_ok=True)
+            config = {**self.config(), **target, "kind": job["kind"], "directory": str(self.directory),
+                      "downloadDir": self.config().get("downloadDir") or str(default_downloads()),
+                      "output": str(folder / "result.json"),
+                      "ranges": split_ranges(now().astimezone(BEIJING).date().isoformat())}
+            (folder / "input.json").write_text(json.dumps(config), encoding="utf-8")
+            try:
+                command = [self.node_runtime(), str(self.root / "browser_worker.mjs"), str(folder / "input.json")]
+                with (folder / "worker.log").open("w", encoding="utf-8") as log:
+                    child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
+                                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), cwd=self.root)
+                    def terminate_worker():
+                        if child.poll() is not None:
+                            return
+                        if os.name == 'nt':
+                            subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'], capture_output=True,
+                                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                        else:
+                            child.kill()
+                    timer = threading.Timer(900, terminate_worker)
+                    timer.start()
+                    try:
+                        for line in child.stdout:
+                            try:
+                                item = json.loads(line)
+                                if item.get("stage"):
+                                    self.update_job(job_id, stage=str(item["stage"])[:300], progress=int(item.get("progress", 5)))
+                            except (ValueError, TypeError):
+                                pass
+                        code = child.wait(timeout=10)
+                    finally:
+                        timer.cancel()
+                output = folder / "result.json"
+                result = json.loads(output.read_text(encoding="utf-8")) if output.is_file() else {}
+                if code or not result.get("ok"):
+                    raise ValueError(result.get("error", "浏览器执行器未完成。请查看本机任务日志。"))
+                if job["kind"] == "login":
+                    self.update_job(job_id, status="success", stage="中台登录成功，可以导入近90天价格", progress=100, finishedAt=stamp())
+                elif job["kind"] == "import":
+                    captures, missing, issues = parse_reports(result["files"], target["asin"], target["site"], config["ranges"])
+                    if not captures:
+                        self.update_job(job_id, status="no_data", stage="中台无数据，请手动上传价格数据", progress=100, finishedAt=stamp(), missing=missing)
+                        return
+                    current = self.db.load()
+                    preview = build_preview(current["project"], captures)
+                    represented = {item['incoming']['date'] for item in preview}
+                    all_dates = [(date.fromisoformat(config['ranges'][0][0]) + timedelta(days=d)).isoformat() for d in range(90)]
+                    self.update_job(job_id, status="preview", stage="导出完成，请确认取数", progress=100,
+                                    expectedRevision=current["revision"], preview=preview, captures=captures,
+                                    missing=missing, issues=issues, missingDays=[d for d in all_dates if d not in represented], files=result["files"], finishedAt=stamp())
+                else:
+                    observation = result["observation"]
+                    observation["store"] = self.db.load()["project"]["state"].get("products", {}).get(target["asin"], {}).get("store", "")
+                    self.apply_capture(observation, job)
+                    self.update_job(job_id, status="success", stage="已抓取并保存实际价格", progress=100, finishedAt=stamp(), observation=observation)
+            except Exception as exc:
+                message = str(exc)[:500]
+                self.update_job(job_id, status="failed", stage=message, finishedAt=stamp())
+                if job["kind"] == "capture":
+                    instant = stamp()
+                    day = now().astimezone(BEIJING).date().isoformat()
+                    self.record_snapshot({"asin": target["asin"], "date": day, "sourceTime": instant,
+                                          "source": "Amazon前台", "price": None}, status="failed", error=message, slot=job.get("slot"))
+            finally:
+                if job.get("taskId"):
+                    with self.db.lock:
+                        try:
+                            task = self.task(job["taskId"])
+                            latest = self.get_job(job_id)
+                            task.update(lastRunAt=latest.get("finishedAt"), lastStatus=latest["status"], lastMessage=latest["stage"])
+                            if latest["status"] == "success":
+                                task["lastSuccessAt"] = latest["finishedAt"]
+                            self.put("auto_tasks", task["id"], task)
+                        except ValueError:
+                            pass
+
+    def apply_capture(self, observation, job):
+        if money(observation.get("price")) is None or money(observation.get("list")) is None:
+            raise ValueError("未取得有效推荐报价，本次未覆盖每日记录。")
+        if job.get("taskId"):
+            task = self.task(job["taskId"])
+            if not task["enabled"]:
+                raise ValueError("任务已暂停，未写入抓取结果。")
+            if observation["date"] < task["startDate"]:
+                raise ValueError("抓取日期早于任务开始日，未倒填历史价格。")
+        with self.db.lock:
+            current = self.db.load()
+            self.record_snapshot(observation, slot=job.get("slot"))
+            updated = merge_prices(current["project"], [observation], capture=True)
+            self.db.create_backup()
+            saved = self.db.save(updated, current["revision"], "capture-" + job["id"])
+        return saved
+
+    def commit_import(self, data):
+        with self.db.lock:
+            job = self.get_job(data.get("jobId"))
+            if job["kind"] != "import" or job["status"] != "preview":
+                raise ValueError("此导入已处理或尚未完成。")
+            current = self.db.load()
+            if data.get("expectedRevision") != current["revision"] or job["expectedRevision"] != current["revision"]:
+                raise Conflict("项目在预览后有更新，请重新生成取数预览，再确认导入。")
+            choices = data.get("choices", {})
+            selected = []
+            for item in job["preview"]:
+                choice = choices.get(item["key"], {})
+                mode = choice.get("choice", item["defaultChoice"])
+                if mode == "current":
+                    continue
+                if mode not in ("incoming", "manual"):
+                    raise ValueError("取数选项无效。")
+                row = copy.deepcopy(item["incoming"])
+                if item["preserveType"] and not choice.get("useIncomingType"):
+                    row["type"] = item["current"]["type"]
+                    row["event"] = item["current"].get("event", row["type"])
+                if mode == "manual":
+                    price = money(choice.get("price"))
+                    if price is None:
+                        raise ValueError(row["date"] + " 手动成交价无效。")
+                    row["price"] = price
+                    if "type" in choice:
+                        row["type"] = str(choice["type"]).strip()[:60] or "平销"
+                        row["event"] = "" if row["type"] == "平销" else row["type"]
+                selected.append(row)
+            self.db.create_backup()
+            for row in job["captures"]:
+                self.record_snapshot(row)
+            saved = self.db.save(merge_prices(current["project"], selected), current["revision"], "import-" + job["id"])
+            self.update_job(job["id"], status="success", stage=f"已导入{len(selected)}天实际价格", applied=len(selected), finishedAt=stamp())
+        return {**saved, "applied": len(selected)}
+
+    def status(self):
+        tasks = [t for t in self.list_json("auto_tasks") if not t.get("deleted")]
+        instant = now().astimezone(BEIJING)
+        candidates = [datetime.combine(instant.date() + timedelta(days=d), datetime.strptime(t, "%H:%M").time(), BEIJING)
+                      for d in (0, 1) for t in SLOTS]
+        next_time = min(t for t in candidates if t > instant).isoformat()
+        for task in tasks:
+            task["nextRunAt"] = next_time if task["enabled"] else None
+            task["url"] = "https://" + SITES[task["site"]]["domain"] + "/dp/" + task["asin"]
+        jobs = sorted(self.list_json("auto_jobs"), key=lambda j: j["createdAt"], reverse=True)[:20]
+        jobs = [{k: v for k, v in j.items() if k not in ("captures", "preview")} for j in jobs]
+        schedule_file = self.directory / "schedule-status.json"
+        try:
+            schedule = json.loads(schedule_file.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            schedule = {"installed": False}
+        return {"tasks": tasks, "jobs": jobs, "settings": self.config(), "downloadPath": self.config().get("downloadDir") or str(default_downloads()),
+                "schedule": schedule, "timezone": "Asia/Shanghai", "times": SLOTS, "databaseRevision": self.db.load()["revision"]}
+
+    def run_due(self):
+        """One catch-up per target; never fabricate missed-slot captures."""
+        instant = now().astimezone(BEIJING)
+        available = [s for s in SLOTS if s <= instant.strftime("%H:%M")]
+        if not available:
+            return []
+        slot = available[-1]
+        started = []
+        for task in self.list_json("auto_tasks"):
+            if task.get("deleted") or not task.get("enabled"):
+                continue
+            key = task["id"] + ":" + instant.date().isoformat() + ":" + slot
+            due = datetime.fromisoformat(instant.date().isoformat() + "T" + slot + ":00+08:00")
+            if datetime.fromisoformat(task["createdAt"]) > due:
+                continue
+            with self.db.lock, self.db.connect() as conn:
+                if conn.execute("SELECT 1 FROM auto_slots WHERE id=?", (key,)).fetchone():
+                    continue
+            if any(j["status"] in ("queued", "running") for j in self.list_json("auto_jobs")):
+                break
+            job = self.start("capture", task, task["id"], slot)
+            with self.db.connect() as conn:
+                conn.execute("INSERT OR IGNORE INTO auto_slots VALUES(?,?)", (key, stamp()))
+            started.append(job["id"])
+        return started
+
+    def dispatch(self, route, data):
+        if route == "status":
+            return self.status()
+        if route == "settings":
+            settings = {**self.config(), **{k: str(data[k]).strip() for k in ('downloadDir', 'browser', 'loginUrl', 'browserProfile', 'browserExecutable') if k in data}}
+            path = settings.get("downloadDir", "")
+            if path and (not Path(path).is_absolute() or len(path) > 240):
+                raise ValueError("请填写完整的本机下载目录，或留空使用下载文件夹。")
+            if path:
+                Path(path).mkdir(parents=True, exist_ok=True)
+            if settings.get('browser', 'msedge') not in ('msedge', 'chrome', 'custom'):
+                raise ValueError('请选择 Edge、Chrome 或自定义浏览器。')
+            login_url = urlsplit(settings.get('loginUrl') or 'https://erp.topdon.com.cn/erp/#/wel/index')
+            if login_url.scheme != 'https' or not login_url.hostname or login_url.username or login_url.password:
+                raise ValueError('中台登录网址须为有效HTTPS网址，不能带账号密码。')
+            settings['loginUrl'] = login_url.geturl()
+            for key in ('browserProfile', 'browserExecutable'):
+                value = settings.get(key, '')
+                if value and not Path(value).is_absolute():
+                    raise ValueError('浏览器或配置目录请填写完整本机路径。')
+            if settings.get('browserProfile') and not Path(settings['browserProfile']).is_dir():
+                raise ValueError('未找到该浏览器配置目录，请检查路径。')
+            if settings.get('browser') == 'custom' and not Path(settings.get('browserExecutable', '')).is_file():
+                raise ValueError('未找到自定义浏览器程序，请选择浏览器exe完整路径。')
+            self.put("auto_config", "settings", settings)
+            return self.status()
+        if route == "task-save":
+            return self.save_task(data)
+        if route in ("task-pause", "task-delete"):
+            task = self.task(data.get("id"))
+            task.update(enabled=bool(data.get("enabled", False)) if route == "task-pause" else False, updatedAt=stamp())
+            if route == "task-delete":
+                task["deleted"] = True
+            self.put("auto_tasks", task["id"], task)
+            return self.status()
+        if route in ("import", "login"):
+            return self.start(route, self.validate_target(data))
+        if route == "run":
+            task = self.task(data.get("id"))
+            if not task["enabled"]:
+                raise ValueError("任务已暂停，请先恢复。")
+            return self.start("capture", task, task["id"])
+        if route == "job":
+            job = self.get_job(data.get("id"))
+            if data.get("refreshPreview") and job["status"] == "preview":
+                current = self.db.load()
+                job = self.update_job(job["id"], expectedRevision=current["revision"], preview=build_preview(current["project"], job["captures"]))
+            return {k: v for k, v in job.items() if k != "captures"}
+        if route == "import-commit":
+            return self.commit_import(data)
+        if route == "snapshots":
+            return {"items": self.snapshots(str(data.get("asin", "")), str(data.get("date", "")))}
+        if route == "run-due":
+            return {"started": self.run_due()}
+        raise ValueError("自动化操作不存在。")
