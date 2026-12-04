@@ -15,11 +15,14 @@ from urllib.request import urlopen, Request
 from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 
+BUILD = '2026.12.04-r3'
+
 
 class AutoHandler(Handler):
     def do_GET(self):
         if urlsplit(self.path).path == '/health' and self.allowed():
-            return self.reply(200, {'ok': True, 'service': 'price-workbench-auto', 'version': 1, 'pid': os.getpid()})
+            return self.reply(200, {'ok': True, 'service': 'price-workbench-auto', 'version': 1,
+                                    'build': BUILD, 'pid': os.getpid(), 'root': str(self.server.root)})
         return super().do_GET()
 
     def do_POST(self):
@@ -36,6 +39,15 @@ class AutoHandler(Handler):
             if data.get('space', 'main') != 'main':
                 raise ValueError('示例和分享空间不执行自动任务。')
             action = route.removeprefix('/api/auto/')
+            if action == 'shutdown':
+                if data.get('pid') != os.getpid():
+                    raise ValueError('组件进程已变化，请重新启动。')
+                if any(j['status'] in ('queued', 'running') for j in self.server.automation.list_json('auto_jobs')):
+                    raise ValueError('有任务正在执行，请完成后再升级。')
+                self.server.databases['main'].create_backup()
+                self.reply(200, {'ok': True, 'result': {'stopping': True}})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
             if action == 'register':
                 script = self.server.root / 'register_schedule.ps1'
                 result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
@@ -120,7 +132,10 @@ def main():
     threading.Thread(target=server.background, daemon=True).start()
     if args.open:
         webbrowser.open(f'http://127.0.0.1:{args.port}/')
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
 
 
 if __name__ == '__main__':

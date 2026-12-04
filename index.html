@@ -1432,8 +1432,8 @@ async function requestSharedFiles(){
 async function desktopRequest(route,data={}){
   if(LOCAL_FROZEN)throw Error('分享网页不连接电脑数据库。');
   let response;
-  try{response=await fetch('http://127.0.0.1:8770/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:LOCAL_PAYLOAD.demo?'demo':'main'}),signal:AbortSignal.timeout(route==='auto/register'?60000:15000)});}
-  catch{throw Error('暂时无法连接电脑数据库。请双击“启动自动版.cmd”，保留当前页面后重试。');}
+  try{response=await fetch((['127.0.0.1','localhost'].includes(location.hostname)?location.origin:'http://127.0.0.1:8770')+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:LOCAL_PAYLOAD.demo?'demo':'main'}),signal:AbortSignal.timeout(route==='auto/register'?60000:15000)});}
+  catch{throw Error('请先点击“安装本机组件”并运行 Start.exe；已经安装时，点击“启动本机组件”。');}
   const result=await response.json();if(!response.ok||!result.ok)throw Object.assign(Error(result.message||'电脑数据库保存失败。'),{conflict:result.conflict});return result.result;
 }
 async function openSharedWorkspace(){
@@ -3500,7 +3500,7 @@ function localSync(){
   localBar.hidden=LOCAL_FROZEN||state.page!=='schedule';
   $('pw-local-location').textContent=LOCAL_FROZEN?`固定数据快照 · ${count} 条记录`:localConnected?localPath:'电脑数据库未连接';
   $('pw-local-status').textContent=LOCAL_FROZEN?'固定数据分享':localError?'保存失败':localSaving?'正在保存…':!localConnected?'未连接数据库':localWarning?'备份需检查':maintenance&&changed?'有修改待保存':localLastSaved?'已保存到电脑':'电脑数据库已连接';
-  $('pw-local-detail').textContent=LOCAL_FROZEN?`试算与方案刷新后重置 · ${timeLabel(LOCAL_PAYLOAD.exportedAt||online.checkedAt)}`:localError?'未保存：'+localError:!localConnected?'请双击“启动自动版.cmd”，到价格排期重新连接。':localWarning||`${localLastSaved?'上次保存 '+timeLabel(localLastSaved).replace(/^\d{4}\//,'').replace(/:\d{2}$/,''):'新建工作空间'}${LOCAL_PAYLOAD.demo?' · 示例空间':''}`;
+  $('pw-local-detail').textContent=LOCAL_FROZEN?`试算与方案刷新后重置 · ${timeLabel(LOCAL_PAYLOAD.exportedAt||online.checkedAt)}`:localError?'未保存：'+localError:!localConnected?'请双击 Start.exe 或桌面“TOPDON 价格工作台”，自动打开本机工作台。':localWarning||`${localLastSaved?'上次保存 '+timeLabel(localLastSaved).replace(/^\d{4}\//,'').replace(/:\d{2}$/,''):'新建工作空间'}${LOCAL_PAYLOAD.demo?' · 示例空间':''}`;
   $('pw-local-detail').title=localLastSaved?timeLabel(localLastSaved):'';
   localStoragePanel.dataset.saveState=LOCAL_FROZEN?'frozen':localError||!localConnected||localWarning?'error':localSaving||maintenance&&changed?'pending':'saved';
   $('pw-local-status').classList.toggle('pw-warn',!LOCAL_FROZEN&&(!!localError||!localConnected||!!localWarning));
@@ -3922,10 +3922,10 @@ rangeUpdateMessage=function(events){
 // Public tool distribution: personal records stay in the existing local SQLite service.
 const toolSite='https://jiarongxu494-dotcom.github.io/price-workbench-auto/';
 const toolGuide=document.createElement('aside');toolGuide.id='pw-tool-online-guide';toolGuide.className='pw-tool-online-guide';
-toolGuide.innerHTML='<div><b>首次使用：启动本地保存组件</b><p>下载并完整解压自动版启动包，双击“启动自动版.cmd”。组件安装在本机固定目录，随后连接数据库、添加ASIN抓价任务。</p><small>已有本地后台运行时可直接连接；如浏览器询问本地网络访问，请允许此工作台连接你的电脑。</small></div><a class="pw-button pw-primary" download="price-workbench-auto-windows.zip">下载 Windows 启动包</a>';
-toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.03-r2/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
+toolGuide.innerHTML='<div><b>首次使用：双击启动即可使用</b><p>点击下载单个启动程序，下载后双击 Start.exe。首次自动创建数据库并打开工作台，以后可点击“启动本机组件”。</p><small>本机页面可离线编辑和保存。自动抓价与中台导入需要联网，首次使用中台需登录自己的账号。</small></div><a class="pw-button pw-primary" download="Start.exe">安装本机组件</a>';
+toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.04-r3/Start.exe';toolGuide.insertAdjacentHTML('beforeend','<a class="pw-button" href="topdon-price://open">启动本机组件</a>');localBar.prepend(toolGuide);
 const toolPreviousSync=localSync;
-localSync=function(){toolPreviousSync();toolGuide.hidden=LOCAL_FROZEN||localConnected;if(!LOCAL_FROZEN&&!localConnected){$('pw-local-status').textContent='等待连接本地保存组件';$('pw-local-detail').textContent='先启动本地组件，再点击“连接电脑数据库”。首次使用可下载启动包。';localEmpty.querySelector('p').textContent='连接本地保存组件后，点击“开始编辑”上传自己的价格数据。';}};
+localSync=function(){toolPreviousSync();toolGuide.hidden=LOCAL_FROZEN||localConnected;if(!LOCAL_FROZEN&&!localConnected){$('pw-local-status').textContent='等待连接本地保存组件';$('pw-local-detail').textContent='首次点击“安装本机组件”，下载后双击 Start.exe；已安装时点击“启动本机组件”，本页会自动连接。';localEmpty.querySelector('p').textContent='连接本地保存组件后，点击“开始编辑”上传自己的价格数据。';}};
 
 // Management update: one activity field, store, horizontal export, reversible exit.
 const MANAGEMENT_RELEASE='20261202-management-1';
@@ -4268,6 +4268,24 @@ window.addEventListener('click',async event=>{
   }catch(error){const el=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-management-dialog')?.open?$('pw-management-error'):$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
 },true);
 if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
+
+// Continue using the current page after the native component becomes available.
+let deployDeadline=0,deployConnecting=false;
+async function deployTryConnect(){
+  if(LOCAL_FROZEN||localConnected||deployConnecting||Date.now()>deployDeadline)return;
+  deployConnecting=true;
+  try{await localReload(true);}catch{}finally{deployConnecting=false;}
+}
+toolGuide.addEventListener('click',event=>{
+  if(!event.target.closest('a'))return;
+  deployDeadline=Date.now()+180000;
+  toolGuide.querySelector('small').textContent='下载后双击 Start.exe，安装完成后本页自动连接。已安装时点击“启动本机组件”；浏览器询问时允许打开。';
+  deployTryConnect();
+});
+if(!LOCAL_FROZEN){
+  setInterval(deployTryConnect,1500);
+  window.addEventListener('focus',deployTryConnect);
+}
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
