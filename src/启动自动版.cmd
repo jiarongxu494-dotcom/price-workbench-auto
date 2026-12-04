@@ -1,8 +1,4 @@
 @echo off
-setlocal
-if not exist "%~dp0Start.exe" (
- echo Please extract the complete ZIP, then run Start.exe.
- pause
- exit /b 1
-)
-start "" "%~dp0Start.exe"
+chcp 65001 >nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0启动自动版.ps1"
+if errorlevel 1 pause
