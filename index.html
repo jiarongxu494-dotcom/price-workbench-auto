@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>价格工作台 · 自动版</title></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>价格工作台</title></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
-    <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
+    <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台</span></div><span class="pw-demo-tag">自动版</span></div>
     <div class="pw-save" id="pw-save" role="status" aria-live="polite"><span class="pw-save-dot"></span>源数据已载入</div>
   </header>
   <div class="pw-storage-bar"><div><span class="pw-demo-tag" id="pw-mode">只读查看</span><span id="pw-sync-status" role="status" aria-live="polite">正在读取共享数据…</span></div><div class="pw-row pw-wrap"><button type="button" class="pw-button" data-action="refresh-online">刷新线上数据</button><button type="button" class="pw-button" data-action="download-csv">下载CSV</button><button type="button" class="pw-button" data-action="settings">维护 / 发布设置</button><button type="button" class="pw-button" id="pw-save-local" data-action="save-local" hidden>保存本机数据</button><button type="button" class="pw-button pw-primary" id="pw-publish" data-action="publish" disabled>保存并发布</button><button type="button" class="pw-button" id="pw-exit-maint" data-action="exit-maint" hidden>退出维护</button></div></div>
@@ -1429,13 +1429,167 @@ async function requestSharedFiles(){
   const nextState=workspaceFromCsv(decoded.text,parseSettings(settingsSource));validateWorkspace(nextState);
   return{state:nextState,hashes:{'data.csv':await gitBlobSha(csvBytes),'settings.json':settingsBytes?await gitBlobSha(settingsBytes):null},checkedAt:new Date().toISOString(),encoding:decoded.encoding,settingsText:settingsSource,mode:'online'};
 }
-async function desktopRequest(route,data={}){
-  if(LOCAL_FROZEN)throw Error('分享网页不连接电脑数据库。');
-  let response;
-  try{response=await fetch((['127.0.0.1','localhost'].includes(location.hostname)?location.origin:'http://127.0.0.1:8770')+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:LOCAL_PAYLOAD.demo?'demo':'main'}),signal:AbortSignal.timeout(route==='auto/register'?60000:15000)});}
-  catch{throw Error('请先点击“安装本机组件”并运行 Start.exe；已经安装时，点击“启动本机组件”。');}
-  const result=await response.json();if(!response.ok||!result.ok)throw Object.assign(Error(result.message||'电脑数据库保存失败。'),{conflict:result.conflict});return result.result;
+// Browser storage is available before application bootstrap. Native automation is opt-in.
+const PRICE_BROWSER_DB='topdon-price-workbench-browser-v1';
+const priceSpace=LOCAL_PAYLOAD.demo?'demo':'main';
+const priceStorage={mode:'browser',browserRevision:0,seedFingerprint:'',sync:null};
+const priceNativeBase=['127.0.0.1','localhost'].includes(location.hostname)?location.origin:'http://127.0.0.1:8770';
+let priceBrowserDatabase;
+function priceFingerprint(project){
+  if(!project)return '';
+  const copy=structuredClone(project);delete copy.savedAt;
+  for(const key of ['page','month','start','end','status','view','pageIndex','scenario','editRules','density','anchor','anchorAuto','trialOverrides','activeAsin','selectedAsins','activityFilter','trialOverridesByAsin','compareAsins','comparePreset','compareStart','compareEnd','compareStatus','compareMode','rangePreset','scheduleTab','plannerMode'])delete copy.state?.[key];
+  function sorted(value){return Array.isArray(value)?value.map(sorted):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])])):value;}
+  return JSON.stringify(sorted(copy));
 }
+function priceValidate(project){
+  if(project?.format!=='price-local-project'||project.version!==1)throw Error('项目格式不正确。');
+  validateWorkspace(project.state);
+  if(JSON.stringify(project).length>10*1024*1024)throw Error('项目超过10MB，请先导出备份。');
+}
+function priceOpenBrowserDatabase(){
+  if(!priceBrowserDatabase)priceBrowserDatabase=new Promise((resolve,reject)=>{
+    if(!globalThis.indexedDB){reject(Error('当前浏览器不允许保存网页数据，请使用普通浏览窗口。'));return;}
+    const request=indexedDB.open(PRICE_BROWSER_DB,1);
+    request.onupgradeneeded=()=>{for(const store of ['workspace','backups','requests','meta'])request.result.createObjectStore(store);};
+    request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
+    request.onerror=()=>reject(Error('无法打开网页数据库：'+(request.error?.message||'请允许此网站保存数据。')));
+    request.onblocked=()=>reject(Error('另一个旧页面正在使用数据库，请关闭旧页面后刷新。'));
+  });
+  return priceBrowserDatabase;
+}
+async function priceTransaction(mode,work){
+  const db=await priceOpenBrowserDatabase();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['workspace','backups','requests','meta'],mode),stores=Object.fromEntries(['workspace','backups','requests','meta'].map(name=>[name,tx.objectStore(name)]));
+    let result,error;
+    const fail=value=>{error=value;try{tx.abort();}catch{};};
+    tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(error||tx.error||Error('网页数据未保存。'));tx.onerror=()=>{error=error||tx.error;};
+    try{work(stores,value=>{result=value;},fail);}catch(value){fail(value);}
+  });
+}
+const priceBrowserLocation=()=>({databasePath:'当前浏览器 · '+location.host+' · 网页数据库',backupPath:'当前浏览器 · 自动备份',warning:''});
+async function priceBrowserLoad(){
+  const record=await priceTransaction('readonly',(stores,done)=>{const request=stores.workspace.get(priceSpace);request.onsuccess=()=>done(request.result||{revision:0,project:null,savedAt:null});});
+  priceStorage.browserRevision=record.revision;
+  return {...record,...priceBrowserLocation()};
+}
+async function priceBrowserSave(project,expectedRevision,requestId,{seed=false}={}){
+  priceValidate(project);
+  const result=await priceTransaction('readwrite',(stores,done,fail)=>{
+    const previous=stores.requests.get(priceSpace+'|'+requestId);
+    previous.onsuccess=()=>{
+      if(previous.result){done(previous.result);return;}
+      const read=stores.workspace.get(priceSpace);
+      read.onsuccess=()=>{
+        const record=read.result||{revision:0};
+        if(record.revision!==expectedRevision){fail(Object.assign(Error('另一页面已保存更新。本页修改仍在，请先导出业务备份，再重新读取网页数据。'),{conflict:true}));return;}
+        const savedAt=new Date().toISOString(),next={revision:record.revision+1,savedAt,project:{...structuredClone(project),savedAt},seedFingerprint:record.seedFingerprint||(seed?priceFingerprint(project):priceStorage.seedFingerprint)};
+        stores.workspace.put(next,priceSpace);
+        const value={revision:next.revision,savedAt,...priceBrowserLocation()};stores.requests.put(value,priceSpace+'|'+requestId);done(value);
+        const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),name=priceSpace+'|daily-'+day;
+        const daily=stores.backups.get(name);daily.onsuccess=()=>{if(!daily.result)stores.backups.put({name:'每日备份 '+day,savedAt,project:next.project,space:priceSpace},name);};
+        const all=stores.backups.getAllKeys();all.onsuccess=()=>{const old=all.result.filter(key=>key.startsWith(priceSpace+'|daily-')).sort();for(const key of old.slice(0,Math.max(0,old.length-45)))stores.backups.delete(key);};
+      };
+    };
+  });
+  priceStorage.browserRevision=result.revision;
+  return result;
+}
+async function priceBrowserBackup(kind='手动备份'){
+  return priceTransaction('readwrite',(stores,done)=>{const read=stores.workspace.get(priceSpace);read.onsuccess=()=>{
+    if(!read.result?.project){done({backup:null,...priceBrowserLocation()});return;}
+    const savedAt=new Date().toISOString(),key=priceSpace+'|manual-'+savedAt+'-'+crypto.randomUUID();
+    stores.backups.put({name:kind,savedAt,project:read.result.project,space:priceSpace},key);done({backup:{name:key,savedAt},...priceBrowserLocation()});
+  };});
+}
+async function priceBrowserRoute(route,data={}){
+  if(route==='load'){
+    let loaded=await priceBrowserLoad();
+    if(!loaded.project){
+      const project={format:'price-local-project',version:1,state:structuredClone(LOCAL_PAYLOAD.state),proposals:structuredClone(LOCAL_PAYLOAD.proposals||[]),proposalAsin:LOCAL_PAYLOAD.proposalAsin,plannerDrafts:structuredClone(LOCAL_PAYLOAD.plannerDrafts||{})};
+      try{await priceBrowserSave(project,0,'initialize-browser-workspace',{seed:true});}catch(error){if(!error.conflict)throw error;}
+      loaded=await priceBrowserLoad();
+    }
+    priceStorage.seedFingerprint=loaded.seedFingerprint||'';
+    priceStorage.sync=await priceTransaction('readonly',(stores,done)=>{const read=stores.meta.get(priceSpace+'|native-sync');read.onsuccess=()=>done(read.result||null);});
+    return loaded;
+  }
+  if(route==='save')return priceBrowserSave(data.project,data.expectedRevision,data.requestId);
+  if(route==='backup')return priceBrowserBackup();
+  if(route==='backups')return priceTransaction('readonly',(stores,done)=>{const read=stores.backups.openCursor();const items=[];read.onsuccess=()=>{const cursor=read.result;if(!cursor){done({items:items.sort((a,b)=>b.savedAt.localeCompare(a.savedAt)),...priceBrowserLocation()});return;}if(cursor.value.space===priceSpace)items.push({name:cursor.key,savedAt:cursor.value.savedAt});cursor.continue();};});
+  if(route==='restore'){
+    const backup=await priceTransaction('readonly',(stores,done)=>{const read=stores.backups.get(data.name);read.onsuccess=()=>done(read.result);});
+    if(!backup||backup.space!==priceSpace)throw Error('找不到这份网页备份。');
+    await priceBrowserBackup('恢复前备份');
+    return priceBrowserSave(backup.project,data.expectedRevision,'restore-'+crypto.randomUUID());
+  }
+  throw Error('网页保存操作不存在。');
+}
+async function nativeRequest(route,data={},timeout=15000){
+  if(LOCAL_FROZEN)throw Error('分享网页不连接自动组件。');
+  let response;
+  try{response=await fetch(priceNativeBase+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:priceSpace}),signal:AbortSignal.timeout(route==='auto/register'?60000:timeout)});}
+  catch{throw Object.assign(Error('自动组件未启动；网页编辑、手动上传和保存仍可使用。'),{nativeUnavailable:true});}
+  let result;try{result=await response.json();}catch{throw Object.assign(Error('自动组件未能响应；网页可继续使用。'),{nativeUnavailable:true});}
+  if(!response.ok||!result.ok)throw Object.assign(Error(result.message||'自动组件操作失败。'),{conflict:result.conflict});
+  return result.result;
+}
+async function priceRememberSync(project){
+  const record={fingerprint:priceFingerprint(project),savedAt:new Date().toISOString()};
+  await priceTransaction('readwrite',(stores,done)=>{stores.meta.put(record,priceSpace+'|native-sync');done(record);});priceStorage.sync=record;
+}
+async function priceMirror(project){
+  if(!project)return;
+  await priceBrowserSave(project,priceStorage.browserRevision,'mirror-'+crypto.randomUUID());
+  await priceRememberSync(project);
+}
+async function desktopRequest(route,data={}){
+  if(LOCAL_FROZEN)throw Error('分享网页的数据源固定。');
+  if(route.startsWith('auto/'))return nativeRequest(route,data);
+  if(priceStorage.mode==='browser')return priceBrowserRoute(route,data);
+  // Browser backups are always available, including after an automation session.
+  if(route==='restore'){priceStorage.mode='browser';return priceBrowserRoute(route,{...data,expectedRevision:priceStorage.browserRevision});}
+  if(['backup','backups'].includes(route))return priceBrowserRoute(route,data);
+  try{
+    if(route==='save'){
+      const browserRevision=await priceTransaction('readonly',(stores,done)=>{const read=stores.workspace.get(priceSpace);read.onsuccess=()=>done(read.result?.revision||0);});
+      if(browserRevision!==priceStorage.browserRevision)throw Object.assign(Error('另一页面已保存更新，请先导出本页备份，再重新读取网页数据。'),{conflict:true});
+    }
+    const result=await nativeRequest(route,data);
+    if(route==='load')await priceMirror(result.project);
+    if(route==='save')await priceMirror({...data.project,savedAt:result.savedAt});
+    return {...result,databasePath:priceBrowserLocation().databasePath,backupPath:priceBrowserLocation().backupPath};
+  }catch(error){
+    if(!error.nativeUnavailable)throw error;
+    priceStorage.mode='browser';
+    const result=await priceBrowserRoute(route,route==='save'?{...data,expectedRevision:priceStorage.browserRevision}:data);
+    return {...result,warning:'自动组件已离线，当前数据已保存到网页；手动上传和编辑可继续使用。'};
+  }
+}
+function priceNativeChoice(browserProject,nativeProject){
+  if(!nativeProject)return 'browser';
+  const browser=priceFingerprint(browserProject),native=priceFingerprint(nativeProject),last=priceStorage.sync?.fingerprint;
+  if(browser===native)return 'same';
+  if(browser===priceStorage.seedFingerprint||browser===last)return 'native';
+  if(native===priceStorage.seedFingerprint||native===last)return 'browser';
+  return 'choose';
+}
+async function priceConnectNative(project,choice){
+  const loaded=await nativeRequest('load',{},2000),proposed=priceNativeChoice(project,loaded.project);
+  if(proposed==='choose'&&!choice)return {needsChoice:true,browserProject:project,nativeProject:loaded.project};
+  const selected=choice||proposed;
+  await priceBrowserBackup('连接自动组件前备份');
+  if(selected==='browser'){
+    await nativeRequest('backup');
+    await nativeRequest('save',{project,expectedRevision:loaded.revision,requestId:crypto.randomUUID()});
+  }
+  const fresh=await nativeRequest('load');
+  await priceMirror(fresh.project);
+  priceStorage.mode='desktop';
+  return {connected:true};
+}
+
 async function openSharedWorkspace(){
   const embedded=JSON.parse(document.getElementById('pw-local-payload').textContent);
   let loaded=null,error='';if(!LOCAL_FROZEN){try{loaded=await desktopRequest('load');}catch(e){error=e.message;}}
@@ -3485,7 +3639,7 @@ const localBar=document.createElement('section');localBar.className='pw-local-fi
 localBar.innerHTML=`<div class="pw-local-actions"><button type="button" class="pw-button pw-primary" data-local="edit">开始编辑</button><button type="button" class="pw-button" data-local="save" hidden>立即保存</button><button type="button" class="pw-button pw-primary" data-local="exit" hidden>保存并退出编辑</button><button type="button" class="pw-button" data-local="share">导出分享网页</button><button type="button" class="pw-button" data-local="reload">重新读取电脑数据</button></div>`;
 root.querySelector('.pw-main').prepend(localBar);
 const localStoragePanel=document.createElement('section');localStoragePanel.className='pw-local-storage';localStoragePanel.setAttribute('aria-label','保存与备份');
-localStoragePanel.innerHTML=`<details class="pw-local-storage-drawer" open><summary><i aria-hidden="true"></i><span id="pw-local-status" role="status"></span></summary><div class="pw-local-storage-content"><small id="pw-local-detail"></small><details class="pw-local-location"><summary>数据库位置</summary><code id="pw-local-location"></code></details><div class="pw-local-backup-actions"><button type="button" data-local="backup-center">自动备份与恢复</button><button type="button" data-local="backup">导出业务备份</button><button type="button" data-local="import-backup">导入业务备份</button><details class="pw-local-extra-downloads"><summary>更多下载</summary><button type="button" data-action="download-csv">下载价格 CSV</button><button type="button" data-action="download-settings">下载计算器设置</button></details><small class="pw-local-storage-note">电脑数据库实时保存 · 每日自动备份</small></div></div></details><input type="file" id="pw-local-open-file" accept=".json" hidden>`;
+localStoragePanel.innerHTML=`<details class="pw-local-storage-drawer" open><summary><i aria-hidden="true"></i><span id="pw-local-status" role="status"></span></summary><div class="pw-local-storage-content"><small id="pw-local-detail"></small><details class="pw-local-location"><summary>数据库位置</summary><code id="pw-local-location"></code></details><div class="pw-local-backup-actions"><button type="button" data-local="backup-center">自动备份与恢复</button><button type="button" data-local="backup">导出业务备份</button><button type="button" data-local="import-backup">导入业务备份</button><details class="pw-local-extra-downloads"><summary>更多下载</summary><button type="button" data-action="download-csv">下载价格 CSV</button><button type="button" data-action="download-settings">下载计算器设置</button></details><small class="pw-local-storage-note">网页实时保存 · 每日自动备份</small></div></div></details><input type="file" id="pw-local-open-file" accept=".json" hidden>`;
 const localSidebar=root.querySelector('.pw-sidebar'),localMobileMedia=matchMedia('(max-width:700px)');
 function localPlaceStorage(){if(localMobileMedia.matches){root.querySelector('.pw-main').before(localStoragePanel);}else localSidebar.append(localStoragePanel);localStoragePanel.querySelector('.pw-local-storage-drawer').open=!localMobileMedia.matches;}
 localPlaceStorage();localMobileMedia.addEventListener('change',localPlaceStorage);
@@ -3499,7 +3653,7 @@ function localSync(){
   root.classList.toggle('local-editing',maintenance&&!LOCAL_FROZEN);const count=allRows().length,changed=localChanged();
   localBar.hidden=LOCAL_FROZEN||state.page!=='schedule';
   $('pw-local-location').textContent=LOCAL_FROZEN?`固定数据快照 · ${count} 条记录`:localConnected?localPath:'电脑数据库未连接';
-  $('pw-local-status').textContent=LOCAL_FROZEN?'固定数据分享':localError?'保存失败':localSaving?'正在保存…':!localConnected?'未连接数据库':localWarning?'备份需检查':maintenance&&changed?'有修改待保存':localLastSaved?'已保存到电脑':'电脑数据库已连接';
+  $('pw-local-status').textContent=LOCAL_FROZEN?'固定数据分享':localError?'保存失败':localSaving?'正在保存…':!localConnected?'未连接数据库':localWarning?'备份需检查':maintenance&&changed?'有修改待保存':localLastSaved?'已保存到网页':'网页数据库已就绪';
   $('pw-local-detail').textContent=LOCAL_FROZEN?`试算与方案刷新后重置 · ${timeLabel(LOCAL_PAYLOAD.exportedAt||online.checkedAt)}`:localError?'未保存：'+localError:!localConnected?'请双击 Start.exe 或桌面“TOPDON 价格工作台”，自动打开本机工作台。':localWarning||`${localLastSaved?'上次保存 '+timeLabel(localLastSaved).replace(/^\d{4}\//,'').replace(/:\d{2}$/,''):'新建工作空间'}${LOCAL_PAYLOAD.demo?' · 示例空间':''}`;
   $('pw-local-detail').title=localLastSaved?timeLabel(localLastSaved):'';
   localStoragePanel.dataset.saveState=LOCAL_FROZEN?'frozen':localError||!localConnected||localWarning?'error':localSaving||maintenance&&changed?'pending':'saved';
@@ -3516,7 +3670,7 @@ function localSync(){
   localEmpty.hidden=!!count||state.page!=='schedule';if(!count){$('pw-metrics').hidden=true;$('pw-schedule').querySelector('.pw-record-panel').hidden=true;}else $('pw-metrics').hidden=false;
   $('pw-mode').textContent=LOCAL_FROZEN?'固定数据分享':maintenance?'编辑中':'浏览模式';$('pw-sync-status').textContent='';$('pw-draft-resume').hidden=true;$('pw-storage-error').hidden=true;
   $('pw-storage-mode').textContent=localPath||'电脑数据库未连接';$('pw-source-info').textContent=`${count} 条价格记录 · ${productAsins(state).length} 个 ASIN`;
-  $('pw-storage-description').textContent=LOCAL_FROZEN?'此网页内嵌固定数据；筛选、计算器与候选规划仅在本次页面中临时操作。':`电脑数据库：${localPath||'未连接'}。备份目录：${localBackupPath||'未连接'}。关闭网页不删除数据，重开后自动恢复；清理浏览器缓存不影响数据库文件。`;
+  $('pw-storage-description').textContent=LOCAL_FROZEN?'此网页内嵌固定数据；筛选、计算器与候选规划仅在本次页面中临时操作。':`电脑数据库：${localPath||'未连接'}。备份目录：${localBackupPath||'未连接'}。关闭网页不删除数据，重开后自动恢复；清除网站数据会删除浏览器中的记录，请先导出业务备份。`;
   for(const b of root.querySelectorAll('#pw-source-actions>[data-action="add"],#pw-source-actions>[data-action="open-import"],#pw-source-actions>[data-x="manage-products"]'))b.hidden=!maintenance||LOCAL_FROZEN;
   if(LOCAL_FROZEN)root.querySelectorAll('[data-action="save-editor"],[data-action="restore"],[data-action="full-csv"],[data-x="apply-plan"]').forEach(b=>b.hidden=true);
   $('pw-formula-toggle').hidden=false;root.querySelectorAll('[data-label-id],[data-formula-id]').forEach(el=>el.readOnly=false);root.querySelectorAll('.pw-rule-actions button').forEach(b=>b.hidden=false);
@@ -3537,7 +3691,7 @@ async function localWriteProject(){
  if(LOCAL_FROZEN||!maintenance)return false;clearTimeout(localAutoTimer);if(localSaving)return localSaving;if(!localConnected)throw Error('请先启动本机后台并连接电脑数据库。');
  localSaving=(async()=>{validateWorkspace(state);const signature=localSignature(),project=localEnvelope();
   if(!localPending||localPending.signature!==signature)localPending={signature,project,expectedRevision:localRevision,requestId:crypto.randomUUID()};
-  try{const result=await desktopRequest('save',localPending);localRevision=result.revision;localLastSaved=result.savedAt;localPath=result.databasePath||localPath;localBackupPath=result.backupPath||localBackupPath;localWarning=result.warning||'';localSaved=signature;localPending=null;localError='';setSaveStatus('电脑数据库已保存');return true;}catch(error){localError=error.message;throw error;}
+  try{const result=await desktopRequest('save',localPending);localRevision=result.revision;localLastSaved=result.savedAt;localPath=result.databasePath||localPath;localBackupPath=result.backupPath||localBackupPath;localWarning=result.warning||'';localSaved=signature;localPending=null;localError='';setSaveStatus('网页数据已保存');return true;}catch(error){localError=error.message;throw error;}
  })();localSync();try{return await localSaving;}finally{localSaving=null;localSync();if(!localDiscarding&&maintenance&&localChanged()&&!localError)localAutoTimer=setTimeout(()=>localWriteProject().catch(localFailure),500);}
 }
 async function localFinish(){if(LOCAL_FROZEN)return;try{if(!await localWriteProject())return;if(localChanged()){await localWriteProject();if(localChanged())throw Error('仍有修改正在处理，请再次保存。');}localEditCheckpoint();maintenance=false;importExpanded=false;editorId=null;for(const d of root.querySelectorAll('dialog[open]'))d.close();renderAll();localSync();}catch(error){localFailure(error);}}
@@ -3580,7 +3734,7 @@ applyProposal=function(){
   for(const row of p.additions)state.added.push({...row,id:'plan-'+crypto.randomUUID()});
   const dates=[...p.updates.map(u=>u.after.date),...p.additions.map(r=>r.date)].sort();
   if(dates.length){state.month='custom';state.start=dates[0];state.end=dates.at(-1);state.rangePreset=null;}
-  state.scheduleTab='records';state.view='calendar';state.page='schedule';proposalFingerprint=proposalKey();applicationPreview=null;closeX('pw-application-dialog');persist();renderAll();alertMessage('已写入 '+dates.length+' 天计划，实际记录已保护；会自动保存到电脑数据库。');
+  state.scheduleTab='records';state.view='calendar';state.page='schedule';proposalFingerprint=proposalKey();applicationPreview=null;closeX('pw-application-dialog');persist();renderAll();alertMessage('已写入 '+dates.length+' 天计划，实际记录已保护；会自动保存到网页。');
 };
 const localPlanner=renderPlanner;renderPlanner=function(){localPlanner();$('pw-planner').querySelectorAll('[data-demo-action="preview"]').forEach(b=>b.textContent=LOCAL_FROZEN||!maintenance?'预览候选安排':'预览并应用为计划');};
 
@@ -4197,7 +4351,7 @@ makeProduct=function(){
 };
 const autoAskRemove=askRemoveAsin;
 askRemoveAsin=function(asin){autoAskRemove(asin);const note=$('pw-management-dialog').querySelector('.pw-download-note');if(note)note.textContent='移除前自动备份，并删除此 ASIN 的抓价任务。';};
-async function autoRemoveTasks(asin){if(!localConnected)return;const status=await autoRequest('status');for(const task of status.tasks.filter(t=>t.asin===asin))await autoRequest('task-delete',{id:task.id});}
+async function autoRemoveTasks(asin){if(priceStorage.mode!=='desktop')return;const status=await autoRequest('status');for(const task of status.tasks.filter(t=>t.asin===asin))await autoRequest('task-delete',{id:task.id});}
 const autoTypeSync=syncRuleLibrary;
 syncRuleLibrary=function(){autoTypeSync();const disabled=new Set(state.disabledActivityTypes||[]);PROMO_TYPES.splice(0,PROMO_TYPES.length,...PROMO_TYPES.filter(type=>!disabled.has(type)));};syncRuleLibrary();
 addActivityType=function(){
@@ -4206,7 +4360,7 @@ addActivityType=function(){
 };
 function autoTypeOptions(select,value,keep=false){if(!select)return;select.innerHTML=PROMO_TYPES.map(t=>option(t,t,value)).join('')+(keep&&!PROMO_TYPES.includes(value)?option(value,value+'（已移除选项）',value):'');if(!select.value)select.value='平销';}
 const autoOpenEditor=openEditor;
-openEditor=function(id){autoOpenEditor(id);const manage=$('pw-editor').querySelector('[data-management="new-type"]');if(manage){delete manage.dataset.management;manage.dataset.auto='types';manage.textContent='管理类型';}const existing=allRows().find(r=>r.id===id);autoTypeOptions($('pw-edit-type'),existing?.type||$('pw-edit-type')?.value||'平销',!!existing);if(!id||LOCAL_FROZEN||!localConnected)return;const row=existing;if(!row)return;
+openEditor=function(id){autoOpenEditor(id);const manage=$('pw-editor').querySelector('[data-management="new-type"]');if(manage){delete manage.dataset.management;manage.dataset.auto='types';manage.textContent='管理类型';}const existing=allRows().find(r=>r.id===id);autoTypeOptions($('pw-edit-type'),existing?.type||$('pw-edit-type')?.value||'平销',!!existing);if(!id||LOCAL_FROZEN||!localConnected||priceStorage.mode!=='desktop')return;const row=existing;if(!row)return;
   const host=$('pw-editor');host.querySelector('#pw-auto-snapshots')?.remove();host.insertAdjacentHTML('beforeend',`<section id="pw-auto-snapshots" class="pw-auto-snapshots"><h3>当日抓取明细</h3><small>读取中…</small></section>`);
   autoRequest('snapshots',{asin:rowAsin(row),date:row.date}).then(({items})=>{const el=$('pw-auto-snapshots');if(!el||editorId!==id)return;
     el.innerHTML=`<h3>当日抓取明细</h3>${row.planMismatch?`<p class="pw-warn"><b>请检查价格</b> · 原计划 ${money(row.plannedBefore?.price)}，抓取 ${money(row.price)}</p>`:''}${row.priceBasis?`<p class="pw-small">${escapeHtml(row.priceBasis)}</p>`:''}${items.length?items.map(s=>`<div class="pw-auto-snapshot"><small>${s.sourceTime} ${s.sourceTimezone||''}<br>北京时间 ${autoTime(s.sourceTime.endsWith('Z')||/[+-]\d\d:\d\d$/.test(s.sourceTime)?s.sourceTime:s.sourceTime+'+08:00')} · ${escapeHtml(s.source||'')}${s.slot?' · '+s.slot+'定时':''}</small><span>${s.captureStatus==='failed'?`<b class="pw-warn">抓取失败</b> ${escapeHtml(s.error||'')}`:`挂价 ${money(s.list)} · 成交/估算 ${money(s.price)} · ${escapeHtml(s.type||'待确认')}${s.ranks?.length?`<br><small>${s.ranks.map(r=>'#'+r.rank+' '+escapeHtml(r.name)).join('；')}</small>`:''}${s.needsReview?'<small class="pw-warn">活动或优惠条件待核对</small>':''}`}</span></div>`).join(''):'<small>此日期没有自动版抓取快照；原导入时间 '+escapeHtml(row.sourceTime||'未提供')+'。</small>'}`;
@@ -4267,25 +4421,93 @@ window.addEventListener('click',async event=>{
     $('pw-auto-error').textContent='';await autoRefreshStatus();
   }catch(error){const el=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-management-dialog')?.open?$('pw-management-error'):$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
 },true);
-if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
+if(!LOCAL_FROZEN)setInterval(async()=>{if(priceStorage.mode!=='desktop'||!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
 
-// Continue using the current page after the native component becomes available.
-let deployDeadline=0,deployConnecting=false;
-async function deployTryConnect(){
-  if(LOCAL_FROZEN||localConnected||deployConnecting||Date.now()>deployDeadline)return;
-  deployConnecting=true;
-  try{await localReload(true);}catch{}finally{deployConnecting=false;}
+
+// Ordinary editing stays in the webpage. Only automation opens the helper setup.
+toolGuide.remove();
+if(localBrand&&!LOCAL_FROZEN)localBrand.textContent='网页工作台';
+const webLocalSync=localSync;
+localSync=function(){
+  webLocalSync();
+  if(LOCAL_FROZEN)return;
+  $('pw-local-location').textContent=priceBrowserLocation().databasePath;
+  if(!localError&&!localSaving)$('pw-local-status').textContent=maintenance&&localChanged()?'有修改待保存':'已保存到网页';
+  $('pw-local-detail').textContent=localError?'未保存：'+localError:localWarning||('当前浏览器自动保存'+(localLastSaved?' · '+timeLabel(localLastSaved):''));
+  localBar.querySelector('[data-local="edit"]').disabled=!localConnected;
+  const reload=localBar.querySelector('[data-local="reload"]');reload.textContent='重新读取网页数据';reload.hidden=!localError;
+  localStoragePanel.querySelector('.pw-local-storage-note').textContent='同一浏览器、同一网址保存；清除网站数据会删除记录，重要数据请导出备份。';
+  $('pw-storage-description').textContent='价格数据保存在当前浏览器，编辑和手动上传无需安装组件。关闭后重新打开同一网址可恢复；换浏览器或电脑时，请导出并导入业务备份。';
+  if(!localError&&localWarning){localStoragePanel.dataset.saveState=localChanged()?'pending':'saved';$('pw-local-status').classList.remove('pw-warn');}
+};
+localStoragePanel.querySelector('.pw-local-location>summary').textContent='保存位置';
+localStoragePanel.querySelector('.pw-local-backup-actions').insertAdjacentHTML('beforeend','<button type="button" data-web="legacy-import">导入旧版电脑数据</button>');
+localEmpty.querySelector('p').textContent='点击“开始编辑”手动上传价格。网页自动保存，无需安装软件。';
+const webBackups=localBackups;
+localBackups=async function(){await webBackups();const note=$('pw-local-backups').querySelector('p');if(note)note.textContent='备份保存在当前浏览器。清除网站数据前，请先导出业务备份文件。';};
+if(!LOCAL_FROZEN)root.insertAdjacentHTML('beforeend','<dialog id="pw-auto-setup" class="pw-upgrade-dialog" aria-label="启用中台导入与自动抓价" hidden></dialog>');
+const WEB_HELPER_URL='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.04-r4/Start.exe';
+let webAutoConnecting=false,webAutoDeadline=0,webAutoTimer=null,webAutoOriginal=openAutoDialog;
+function webUseBrowser(){priceStorage.mode='browser';localRevision=priceStorage.browserRevision;localSync();}
+function webSetup(message='正在检测自动组件…'){
+  showX('pw-auto-setup',`<div class="pw-detail-head"><h2>中台导入 / 自动抓价</h2><button class="pw-button" data-web="close-auto">关闭</button></div><p>此功能需要本机自动组件。开始编辑、手动上传和网页保存可直接使用。</p><p id="pw-web-auto-status" class="pw-small" role="status">${escapeHtml(message)}</p><div class="pw-row pw-wrap"><a class="pw-button pw-primary" data-web="download-helper" href="${WEB_HELPER_URL}" download="Start.exe">下载自动组件</a><a class="pw-button" data-web="start-helper" href="topdon-price://open">启动已有组件</a><button class="pw-button" data-web="retry-auto">已启动，重新检测</button></div><p class="pw-small">Windows 10/11：下载后双击 Start.exe，再返回此页面。组件启动成功后自动连接；无法启动时仍可继续手动使用网页。</p>`);
 }
-toolGuide.addEventListener('click',event=>{
-  if(!event.target.closest('a'))return;
-  deployDeadline=Date.now()+180000;
-  toolGuide.querySelector('small').textContent='下载后双击 Start.exe，安装完成后本页自动连接。已安装时点击“启动本机组件”；浏览器询问时允许打开。';
-  deployTryConnect();
-});
-if(!LOCAL_FROZEN){
-  setInterval(deployTryConnect,1500);
-  window.addEventListener('focus',deployTryConnect);
+function webProjectCount(project){return (project?.state?.baseRows?.length||0)+(project?.state?.added?.length||0);}
+async function webConnectAuto(choice){
+  if(webAutoConnecting)return;webAutoConnecting=true;
+  try{
+    if(maintenance){await localWriteProject();if(localChanged())await localWriteProject();}
+    const result=await priceConnectNative(localEnvelope(),choice);
+    if(result.needsChoice){
+      clearInterval(webAutoTimer);
+      showX('pw-auto-setup',`<div class="pw-detail-head"><h2>选择本次自动功能使用的数据</h2><button class="pw-button" data-web="close-auto">取消</button></div><p>网页与旧版电脑数据不同。选择后会先备份两边的数据。</p><div class="pw-row pw-wrap"><button class="pw-button pw-primary" data-web="choose-browser">使用网页数据（${webProjectCount(result.browserProject)} 条）</button><button class="pw-button" data-web="choose-native">读取电脑数据（${webProjectCount(result.nativeProject)} 条）</button></div><p class="pw-small">自动抓价任务和抓取历史保留在电脑数据库；网页仍保留备份。</p>`);return;
+    }
+    const editing=maintenance,page=state.page;await localReload(true);state.page=page;maintenance=editing;if(editing)localEditCheckpoint();renderAll();
+    clearInterval(webAutoTimer);closeX('pw-auto-setup');await webAutoOriginal();
+  }catch(error){
+    if(error.nativeUnavailable)webUseBrowser();
+    const message=$('pw-web-auto-status');if(message)message.textContent=error.message;else webSetup(error.message);
+  }finally{webAutoConnecting=false;}
 }
+openAutoDialog=async function(){
+  if(LOCAL_FROZEN)return;
+  if(priceStorage.mode==='desktop'){
+    try{return await webAutoOriginal();}catch(error){if(!error.nativeUnavailable)throw error;webUseBrowser();}
+  }
+  webSetup();await webConnectAuto();
+};
+autoSaveBeforeRun=async function(){
+  if(!maintenance)throw Error('请先点击“开始编辑”，再导入或新增任务。');
+  if(priceStorage.mode!=='desktop')throw Error('请在“中台导入 / 自动抓价”中连接自动组件；手动上传和编辑可继续使用。');
+  if(localError)throw Error('当前项目有未保存修改，请先处理保存提示。');
+  await localWriteProject();if(localChanged())await localWriteProject();
+  if(priceStorage.mode!=='desktop')throw Error('自动组件已离线，修改已保存到网页。重新启动组件后再执行自动任务。');
+};
+window.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-web]');if(!button||!root.contains(button))return;
+  const action=button.dataset.web;
+  if(['download-helper','start-helper'].includes(action)){
+    webAutoDeadline=Date.now()+180000;clearInterval(webAutoTimer);webAutoTimer=setInterval(()=>{if(!$('pw-auto-setup').open||Date.now()>webAutoDeadline){clearInterval(webAutoTimer);return;}webConnectAuto();},2000);return;
+  }
+  event.preventDefault();event.stopImmediatePropagation();
+  if(action==='close-auto'){clearInterval(webAutoTimer);closeX('pw-auto-setup');return;}
+  if(action==='retry-auto')return webConnectAuto();
+  if(action==='choose-browser'||action==='choose-native')return webConnectAuto(action==='choose-browser'?'browser':'native');
+  if(action==='legacy-import'){
+    try{
+      const loaded=await nativeRequest('load',{},2000);
+      if(!loaded.project){alertMessage('旧版电脑数据库暂无项目，可直接手动上传或导入业务备份。');return;}
+      if(!confirm('将导入旧版电脑中的 '+webProjectCount(loaded.project)+' 条记录。当前网页数据会先备份，是否继续？'))return;
+      if(maintenance)await localWriteProject();
+      await priceBrowserBackup('导入旧版电脑数据前备份');
+      await priceBrowserSave(loaded.project,priceStorage.browserRevision,'legacy-'+crypto.randomUUID());
+      webUseBrowser();await priceRememberSync(loaded.project);await localReload(true);alertMessage('旧版数据已导入网页，后续可直接编辑和手动上传。');
+    }catch(error){alertMessage(error.nativeUnavailable?'未找到运行中的旧版组件。可在旧版导出业务备份，再通过“导入业务备份”恢复；也可直接手动上传。':error.message);}
+  }
+},true);
+window.addEventListener('focus',()=>{if($('pw-auto-setup')?.open&&Date.now()<webAutoDeadline)webConnectAuto();});
+if(!LOCAL_FROZEN&&new URLSearchParams(location.search).get('auto')==='1')setTimeout(()=>openAutoDialog().catch(autoError),0);
+localSync();
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}

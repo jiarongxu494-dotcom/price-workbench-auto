@@ -15,7 +15,7 @@ from urllib.request import urlopen, Request
 from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 
-BUILD = '2026.12.04-r3'
+BUILD = '2026.12.04-r4'
 
 
 class AutoHandler(Handler):
@@ -124,14 +124,14 @@ def main():
             with urlopen(request, timeout=10) as response:
                 response.read()
         if args.open:
-            webbrowser.open(f'http://127.0.0.1:{args.port}/')
+            webbrowser.open('https://jiarongxu494-dotcom.github.io/price-workbench-auto/?auto=1')
         return
     except OSError:
         pass
     server = AutoServer(('127.0.0.1', args.port), root, directory)
     threading.Thread(target=server.background, daemon=True).start()
     if args.open:
-        webbrowser.open(f'http://127.0.0.1:{args.port}/')
+        webbrowser.open('https://jiarongxu494-dotcom.github.io/price-workbench-auto/?auto=1')
     try:
         server.serve_forever()
     finally:

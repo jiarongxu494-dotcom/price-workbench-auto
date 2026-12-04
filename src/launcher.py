@@ -20,7 +20,7 @@ import winreg
 from urllib.request import build_opener, ProxyHandler, Request
 from zipfile import ZipFile
 
-VERSION = '2026.12.04-r3'
+VERSION = '2026.12.04-r4'
 CLIENT = 'price-desktop-workbench'
 HTTP = build_opener(ProxyHandler({}))
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -256,7 +256,7 @@ def launch(args):
             else:
                 raise RuntimeError('本地组件启动超时，请查看 ' + str(log))
         # Includes the install port in test pages without changing production data/config.
-        url = f'http://127.0.0.1:{args.port}/'
+        url = 'https://jiarongxu494-dotcom.github.io/price-workbench-auto/?auto=1'
         warnings = []
         if not args.no_open:
             if not webbrowser.open(url):
