@@ -18,6 +18,14 @@
 #ad600s-price-workspace .pw-fee-rule-error{color:#b54437;min-height:0;font-size:13px}
 #ad600s-price-workspace .pw-fee-rule-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 @media(max-width:560px){#ad600s-price-workspace .pw-fee-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace .pw-fee-panel{padding:12px}}
+</style><style id="pw-selected-date-asp-style">#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+#ad600s-price-workspace .pw-asp-note{display:block;color:var(--pw-muted);font-size:12px;line-height:1.6;margin-top:6px}
+#ad600s-price-workspace .pw-asp-formula{margin:8px 0;font-size:16px}
+#ad600s-price-workspace .pw-asp-sources{max-height:300px;overflow:auto;margin-top:12px}
+#ad600s-price-workspace .pw-asp-sources th{position:sticky;top:0;background:var(--pw-surface);z-index:1}
+@media(max-width:1360px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -4395,7 +4403,7 @@ function feeValues(ctx){
 function feeMoney(amount,site){const currency={US:'USD',CA:'CAD',UK:'GBP',DE:'EUR',ES:'EUR',FR:'EUR',IT:'EUR'}[site]||site;return amount===null||amount===undefined||!Number.isFinite(amount)?'待测算':new Intl.NumberFormat('en-US',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);}
 function feeFormula(ctx,site,rule){
   if(!rule||rule.fixed===null||rule.rate===null)return ctx.type==='code'?'现有政策表未列 CODE 统一活动费，可在下方确认并设置。':'该站点／活动的费用规则未配置。';
-  const fixed=feeMoney(Number(rule.fixed),site)+(rule.basis==='day'?' × '+ctx.days+' 个计费日':' / 独立计费活动');
+  const fixed=feeMoney(Number(rule.fixed),site)+(rule.basis==='day'?' × '+ctx.days+' 个计费日':ctx.type==='coupon'?' / 独立优惠券活动（收一次）':' / 独立计费活动');
   const variable=Number(rule.rate)===0?'不收比例费':(ctx.type==='coupon'?'使用券的券后销售额':'促销销售额')+' × '+Number(rule.rate)+'%'+(rule.cap!==null&&rule.cap!==''?'（比例费封顶 '+feeMoney(Number(rule.cap),site)+'）':'');
   return fixed+' ＋ '+variable;
 }
@@ -4498,6 +4506,48 @@ root.addEventListener('click',event=>{
     for(const field of ['fixed','rate','cap'])box.querySelector('[data-fee-rule="'+field+'"]').value=({fixed,rate,cap})[field]??'';
     panel.querySelector('[data-fee-results]').innerHTML=feeResultHtml(ctx);box.querySelector('.pw-fee-rule-error').textContent='已应用到同站点、同类活动费用测算。';feeRefreshPanels();
   }catch(error){box.querySelector('.pw-fee-rule-error').textContent=error.message;}
+},true);
+
+
+// Selected-date ASP extension 2026.12.08
+// The selected range contains daily prices, not sales quantities.
+function selectedDateAsp(rows){
+  const daily=new Map(),priority={actual:2,plan:1};
+  for(const row of rows){
+    if(!validDate(row.date))continue;
+    const status=recordStatus(row);if(!priority[status])continue;
+    const key=JSON.stringify([rowAsin(row),String(row.store||'').trim(),row.date]),old=daily.get(key);
+    if(!old||priority[status]>priority[recordStatus(old)]||priority[status]===priority[recordStatus(old)]&&String(row.sourceTime||'')>=String(old.sourceTime||''))daily.set(key,row);
+  }
+  const selected=[...daily.values()].filter(row=>parseMoney(row.price)!==null).sort((a,b)=>a.date.localeCompare(b.date)||String(a.store||'').localeCompare(String(b.store||'')));
+  const cents=selected.reduce((sum,row)=>sum+Math.round(parseMoney(row.price)*100),0),count=selected.length;
+  return {rows:selected,count,actual:selected.filter(row=>recordStatus(row)==='actual').length,planned:selected.filter(row=>recordStatus(row)==='plan').length,sum:cents/100,value:count?cents/count/100:null};
+}
+function selectedDateAspHtml(){
+  const result=selectedDateAsp(filteredRows()),range=currentRange();
+  return `<button type="button" class="pw-metric pw-asp-metric" data-asp-open aria-label="查看所选日期ASP的计算依据"><span class="pw-metric-label">ASP · 所选日期均价</span><strong class="pw-metric-value" data-metric-value="asp">${money(result.value)}</strong><span class="pw-metric-foot">${dateText(range.start)}—${dateText(range.end)}<br>${result.count?`${result.actual} 条实际 · ${result.planned} 条计划`:'暂无有效日价'}</span><small class="pw-asp-note">每日价等权平均，非销量加权</small></button>`;
+}
+const selectedDateAspOriginalMetrics=renderMetrics;
+function renderSelectedDateAsp(){
+  const box=$('pw-metrics'),card=box.querySelector('[data-asp-open]');box.dataset.hasAsp=String(state.page==='schedule');
+  if(state.page==='schedule'){if(card)card.outerHTML=selectedDateAspHtml();else box.insertAdjacentHTML('beforeend',selectedDateAspHtml());}
+  else card?.remove();
+  if(selectedMetric==='asp')renderMetricDetail();
+}
+renderMetrics=function(...args){
+  const result=selectedDateAspOriginalMetrics(...args);renderSelectedDateAsp();return result;
+};
+const selectedDateAspOriginalRecords=renderRecords;
+renderRecords=function(...args){const result=selectedDateAspOriginalRecords(...args);renderSelectedDateAsp();return result;};
+const selectedDateAspOriginalDetail=renderMetricDetail;
+renderMetricDetail=function(...args){
+  if(selectedMetric!=='asp')return selectedDateAspOriginalDetail(...args);
+  const el=$('pw-metric-detail'),range=currentRange(),result=selectedDateAsp(filteredRows());el.hidden=false;
+  el.innerHTML=`<div class="pw-detail-head"><strong>ASP · 所选日期均价</strong><button type="button" class="pw-quiet-button" data-action="close-detail">收起</button></div><p>${dateText(range.start)}—${dateText(range.end)} · ${escapeHtml(productName(state.activeAsin))}</p><p class="pw-asp-formula">${result.count?`日价相加 ${money(result.sum)} ÷ ${result.count} 条有效日价 = <b>${money(result.value)}</b>`:'当前筛选范围没有有效日价，ASP 留空。'}</p><p class="pw-small">按当前 ASIN、日期、记录范围和活动筛选计算。每个店铺／ASIN／日期取一条日价；实际优先于计划，同类多条取最后抓取记录。缺失日期不补零，待确认和无效价格不计入。此处为日价平均值，不按销量加权。</p>${result.count?`<div class="pw-table-wrap pw-asp-sources"><table><thead><tr><th>日期</th><th>店铺</th><th>活动类型</th><th>记录</th><th>成交价</th></tr></thead><tbody>${result.rows.map(row=>`<tr><td>${dateText(row.date)}</td><td>${escapeHtml(row.store||'—')}</td><td>${escapeHtml(activityLabel(row))}</td><td>${recordStatus(row)==='actual'?'实际':'计划'}</td><td>${money(parseMoney(row.price))}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+};
+root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-asp-open]');if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();selectedMetric=selectedMetric==='asp'?null:'asp';renderMetricDetail();
 },true);
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
