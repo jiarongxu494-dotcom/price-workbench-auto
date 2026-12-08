@@ -1,4 +1,24 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>价格工作台 · 自动版</title></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>价格工作台 · 自动版</title><style id="pw-activity-fees-style">#ad600s-price-workspace .pw-fee-panel{padding:14px 16px;border:1px solid var(--pw-line);border-radius:10px;background:var(--pw-surface);margin:14px 0;font-size:14px}
+#ad600s-price-workspace .pw-fee-panel h3{font-size:16px;margin:0}
+#ad600s-price-workspace .pw-fee-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#ad600s-price-workspace .pw-fee-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:10px 0}
+#ad600s-price-workspace .pw-fee-fields label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-fee-fields input,#ad600s-price-workspace .pw-fee-fields select{width:100%;min-width:0;box-sizing:border-box;font:inherit;color:var(--pw-ink);padding:7px 9px;border:1px solid var(--pw-line);border-radius:6px;background:var(--pw-surface)}
+#ad600s-price-workspace .pw-fee-results{display:flex;flex-wrap:wrap;gap:12px 24px;padding-top:9px;border-top:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-fee-results span{display:flex;flex-direction:column;gap:4px;color:var(--pw-muted);font-size:12px}
+#ad600s-price-workspace .pw-fee-results b{font-size:17px;color:var(--pw-ink)}
+#ad600s-price-workspace .pw-fee-results .pw-fee-total b{color:var(--pw-accent,#424fd4);font-size:20px}
+#ad600s-price-workspace .pw-fee-formula{font-size:13px;line-height:1.7;color:var(--pw-muted);margin:8px 0;overflow-wrap:anywhere}
+#ad600s-price-workspace .pw-fee-note{font-size:12px;line-height:1.6;color:var(--pw-muted);margin:9px 0 0}
+#ad600s-price-workspace .pw-fee-summary{display:block;font-size:12px;margin-top:5px;color:var(--pw-muted);line-height:1.5}
+#ad600s-price-workspace button.pw-fee-summary{border:0;background:transparent;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#ad600s-price-workspace .pw-fee-summary b{color:var(--pw-ink)}
+#ad600s-price-workspace .pw-fee-rule-editor{margin-top:10px;padding-top:8px;border-top:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-fee-rule-editor>summary{cursor:pointer;font-weight:600;font-size:13px}
+#ad600s-price-workspace .pw-fee-rule-error{color:#b54437;min-height:0;font-size:13px}
+#ad600s-price-workspace .pw-fee-rule-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+@media(max-width:560px){#ad600s-price-workspace .pw-fee-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace .pw-fee-panel{padding:12px}}
+</style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
     <div class="pw-save" id="pw-save" role="status" aria-live="polite"><span class="pw-save-dot"></span>源数据已载入</div>
@@ -1067,7 +1087,7 @@ function businessFingerprint(state){
 }
 
 
-const SHARED_KEYS=['listPrice','anchor','anchorAuto','referenceScope','overrides','labels','formulas','productSettings','products','rules','extraInputs','ruleVersion','legacyCalculator','customActivityTypes','disabledActivityTypes','removedAsins'];
+const SHARED_KEYS=['activityFees','listPrice','anchor','anchorAuto','referenceScope','overrides','labels','formulas','productSettings','products','rules','extraInputs','ruleVersion','legacyCalculator','customActivityTypes','disabledActivityTypes','removedAsins'];
 function defaultWorkspace(){const now=TODAY;return{version:1,baseRows:[],added:[],patches:{},page:'schedule',anchor:now,anchorAuto:true,listPrice:239.99,referenceScope:'actual',month:now.slice(0,7),start:now.slice(0,7)+'-01',end:now,status:'all',view:'table',pageIndex:0,scenario:'bd',editRules:false,overrides:{},labels:{},formulas:{},density:'compact',activeAsin:DEFAULT_ASIN,selectedAsins:[DEFAULT_ASIN],activityFilter:'all',productSettings:{},trialOverridesByAsin:{},products:{},rules:null,extraInputs:[],ruleVersion:1};}
 function decodeCsvBytes(input){
   const bytes=input instanceof Uint8Array?input:new Uint8Array(input);if(bytes.length>2*1024*1024)throw Error('CSV超过2MB，请缩小数据范围。');
@@ -4268,6 +4288,217 @@ window.addEventListener('click',async event=>{
   }catch(error){const el=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-management-dialog')?.open?$('pw-management-error'):$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
 },true);
 if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
+
+
+// Activity fee extension 2026.12.08
+// Extra promotion fees only. Currency amounts use integer cents; percentage rates use bps.
+const ACTIVITY_FEE_DEFAULTS={
+  bd:{fixed:70,basis:'day',rate:1,cap:2000,label:'日常 BD',year:null},
+  ld:{fixed:70,basis:'day',rate:1,cap:2000,label:'日常 LD',year:null},
+  ped:{fixed:0,basis:'campaign',rate:0,cap:null,label:'日常 PED',year:null},
+  peak:{fixed:100,basis:'campaign',rate:1.5,cap:5000,label:'会员日／秋促／黑五 BD、LD、PED',year:2026},
+  coupon:{fixed:5,basis:'campaign',rate:2.5,cap:2000,label:'Coupon／刷参考价挂Coupon',year:null},
+  plain:{fixed:0,basis:'campaign',rate:0,cap:null,label:'平销／直接刷参考价',year:null},
+  code:{fixed:null,basis:'campaign',rate:null,cap:null,label:'CODE／刷参考价挂CODE',year:null}
+};
+function activityFeeType(value){
+  const text=String(value||'');
+  if(/coupon|优惠券/i.test(text))return 'coupon';
+  if(/code|优惠码|促销码/i.test(text))return 'code';
+  if(/黑五|黑色星期五|会员日|秋促|prime.?day|prime.*deal|black.?friday|cyber.?monday/i.test(text)&&/BD|LD|PED|deal|折扣/i.test(text))return 'peak';
+  if(/(?:^|[^A-Z])BD(?:$|[^A-Z])|best.?deal/i.test(text))return 'bd';
+  if(/(?:^|[^A-Z])LD(?:$|[^A-Z])|lightning/i.test(text))return 'ld';
+  if(/PED|price.?discount|会员专享|价格折扣/i.test(text))return 'ped';
+  if(/平销|直降|日常售价|直接.*参考价|刷参考价$|参考价安排$|regular.price|reference.price/i.test(text))return 'plain';
+  return 'unknown';
+}
+function activityFeeRule(site,type,overrides={}){
+  const custom=overrides[site+'|'+type];
+  if(custom)return {...custom,custom:true};
+  if(site!=='US'||!ACTIVITY_FEE_DEFAULTS[type])return null;
+  return {...ACTIVITY_FEE_DEFAULTS[type],source:'用户政策表 · 2026-11-27'};
+}
+function activityFeeNumber(v){if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}
+function activityFeeCents(v){const n=activityFeeNumber(v);return n===null?null:Math.round((n+Number.EPSILON)*100);}
+function calculateActivityFee(rule,input={}){
+  if(!rule||activityFeeNumber(rule.fixed)===null||activityFeeNumber(rule.rate)===null)return {configured:false,fixed:null,variable:null,total:null,reason:'费用规则待确认'};
+  const days=Number(input.days),validDays=Number.isInteger(days)&&days>0&&days<=3660;
+  if(rule.basis==='day'&&!validDays)return {configured:true,fixed:null,variable:null,total:null,reason:'请填写有效计费天数'};
+  const fixed=activityFeeCents(rule.fixed)*(rule.basis==='day'?days:1);
+  const quantity=input.mode==='sales'?null:activityFeeNumber(input.quantity),price=activityFeeCents(input.price),manualSales=activityFeeCents(input.sales);
+  if(quantity!==null&&!Number.isInteger(quantity))return {configured:true,fixed:fixed/100,variable:null,total:null,reason:'销量须为非负整数'};
+  const sales=input.mode==='sales'?manualSales:quantity===0?0:quantity!==null&&price!==null?quantity*price:null;
+  if(sales!==null&&(!Number.isSafeInteger(sales)||sales>1e14))return {configured:true,fixed:fixed/100,variable:null,total:null,reason:'销售额超出测算范围'};
+  const bps=Math.round(Number(rule.rate)*100),cap=activityFeeCents(rule.cap);
+  const raw=sales===null?null:Number((BigInt(sales)*BigInt(bps)+5000n)/10000n);
+  const variable=bps===0?0:raw===null?null:cap===null?raw:Math.min(raw,cap);
+  const total=variable===null?null:fixed+variable;
+  return {configured:true,fixed:fixed/100,variable:variable===null?null:variable/100,total:total===null?null:total/100,sales:sales===null?null:sales/100,quantity,perUnit:total!==null&&quantity>0?total/100/quantity:null,capped:raw!==null&&cap!==null&&raw>cap,afterFee:total!==null&&sales!==null?(sales-total)/100:null,reason:variable===null?'比例费待测':''};
+}
+window.PriceActivityFees={type:activityFeeType,rule:activityFeeRule,calculate:calculateActivityFee,version:'2026.12.08'};
+
+// Additive UI. Reuses the original source, planner, save and publishing paths.
+if(!SHARED_KEYS.includes('activityFees'))SHARED_KEYS.push('activityFees');
+const feeContexts=new Map(),feeTrials={rules:{},inputs:{}};
+let feeActiveBasis=null,feeLastEvents=[],feeLastMaintenance=maintenance;
+function feeSaved(create=false){
+  if(!create&&!state.activityFees)return {version:1,rules:{},inputs:{}};
+  if(!state.activityFees||typeof state.activityFees!=='object')state.activityFees={version:1,rules:{},inputs:{}};
+  state.activityFees.rules||={};state.activityFees.inputs||={};return state.activityFees;
+}
+function feeBook(){
+  if(feeLastMaintenance!==maintenance){feeTrials.rules={};feeTrials.inputs={};feeLastMaintenance=maintenance;}
+  const saved=feeSaved();return maintenance?saved:{rules:{...saved.rules,...feeTrials.rules},inputs:{...saved.inputs,...feeTrials.inputs}};
+}
+const feeOldRenderAll=renderAll;
+renderAll=function(...args){
+  const modeChanged=feeLastMaintenance!==maintenance;feeBook();const result=feeOldRenderAll(...args);
+  if(modeChanged){for(const panel of root.querySelectorAll('[data-fee-panel]')){const ctx=feeContexts.get(panel.dataset.feePanel);if(ctx)panel.outerHTML=feePanel(ctx);}feeUpdateSummaries();}
+  return result;
+};
+function feeWrite(section,key,value){
+  (maintenance?feeSaved(true):feeTrials)[section][key]=structuredClone(value);
+  if(maintenance)persist('更新活动费用测算');
+}
+function feeSite(asin=state.activeAsin){const product=state.products?.[asin]||{};return String(product.site||product.marketplace||'US').toUpperCase();}
+function feeContext(event,kind='stage'){
+  const asin=event.asin||state.activeAsin,rule=event.rule||planningRule(event.ruleId,state.rules),type=activityFeeType([event.ruleId,rule?.activity,rule?.name,event.type,event.label].filter(Boolean).join(' '));
+  const ruleKey=event.ruleId==='reference-coupon'?'coupon':event.ruleId==='reference-code'?'code':rule?.id||type;
+  const ctx={key:asin+'|'+kind+'|'+event.id,kind,asin,id:event.id,type,ruleKey,title:rule?.name||event.label||event.type||'活动',site:feeSite(asin),start:event.start,end:event.end,days:validDate(event.start)&&validDate(event.end)?daysBetween(event.start,event.end)+1:1,price:parseMoney(event.targetPrice)??parseMoney(event.price),year:validDate(event.start)?Number(event.start.slice(0,4)):null};
+  feeContexts.set(ctx.key,ctx);return ctx;
+}
+function feeForRecord(group){
+  const rows=group.rows||[],first=rows[0],rule=group.rule||first&&phaseRecordRule(first),source=first?.feeStageId||String(first?.note||'').match(/(?:stage|manual|block)-[a-z0-9-]+/i)?.[0];
+  const ctx=feeContext({...group,rule,ruleId:rule?.id,asin:group.asin||first&&rowAsin(first),id:source||rows.map(r=>r.id).sort()[0]||group.id},source?'stage':'record');
+  // A source segment is a fee estimate, not a verified Amazon campaign identity.
+  ctx.record=true;ctx.estimatedGroup=!source;
+  ctx.mixedPrices=new Set(rows.map(r=>parseMoney(r.price))).size>1;
+  feeContexts.set(ctx.key,ctx);return ctx;
+}
+function feeRecordGroup(row){
+  const list=allRows().filter(r=>rowAsin(r)===rowAsin(row)&&String(r.store||'')===String(row.store||'')&&r.type===row.type&&recordStatus(r)===recordStatus(row)).sort((a,b)=>a.date.localeCompare(b.date));
+  let i=list.findIndex(r=>r.id===row.id),a=i,b=i;
+  if(i<0)return {id:row.id,asin:rowAsin(row),type:row.type,price:parseMoney(row.price),start:row.date,end:row.date,rows:[row]};
+  const origin=r=>r.feeStageId||String(r.note||'').match(/(?:stage|manual|block)-[a-z0-9-]+/i)?.[0]||'';
+  while(a>0&&addDays(list[a-1].date,1)===list[a].date&&origin(list[a-1])===origin(row))a--;
+  while(b<list.length-1&&addDays(list[b].date,1)===list[b+1].date&&origin(list[b+1])===origin(row))b++;
+  return {id:list[a].id,asin:rowAsin(row),type:row.type,label:activityLabel(row),price:parseMoney(row.price),start:list[a].date,end:list[b].date,rows:list.slice(a,b+1)};
+}
+function feeValues(ctx){
+  const input=feeBook().inputs[ctx.key]||{},site=input.site||ctx.site,rules=feeBook().rules,custom=rules[site+'|'+ctx.ruleKey],rule=custom?{...custom,custom:true}:activityFeeRule(site,ctx.type,rules);
+  const value={mode:ctx.mixedPrices?'sales':'quantity',days:ctx.days,price:ctx.price,quantity:null,sales:null,...input};
+  if(value.price===null||value.price==='')value.price=ctx.price;
+  // Planned/record prices and dates are owned by their source, never a stale fee override.
+  if(ctx.kind!=='calculator'){value.days=ctx.days;value.price=ctx.price;}
+  return {input:value,site,rule,result:calculateActivityFee(rule,value)};
+}
+function feeMoney(amount,site){const currency={US:'USD',CA:'CAD',UK:'GBP',DE:'EUR',ES:'EUR',FR:'EUR',IT:'EUR'}[site]||site;return amount===null||amount===undefined||!Number.isFinite(amount)?'待测算':new Intl.NumberFormat('en-US',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);}
+function feeFormula(ctx,site,rule){
+  if(!rule||rule.fixed===null||rule.rate===null)return ctx.type==='code'?'现有政策表未列 CODE 统一活动费，可在下方确认并设置。':'该站点／活动的费用规则未配置。';
+  const fixed=feeMoney(Number(rule.fixed),site)+(rule.basis==='day'?' × '+ctx.days+' 个计费日':' / 独立计费活动');
+  const variable=Number(rule.rate)===0?'不收比例费':(ctx.type==='coupon'?'使用券的券后销售额':'促销销售额')+' × '+Number(rule.rate)+'%'+(rule.cap!==null&&rule.cap!==''?'（比例费封顶 '+feeMoney(Number(rule.cap),site)+'）':'');
+  return fixed+' ＋ '+variable;
+}
+function feeShort(ctx){
+  const {result:r,site}=feeValues(ctx);
+  return !r.configured?'活动费：待确认':r.total!==null?'活动费 '+feeMoney(r.total,site):r.fixed!==null?'固定费 '+feeMoney(r.fixed,site)+' ＋ '+(r.reason||'比例费待测'):'活动费：'+r.reason;
+}
+function feeResultHtml(ctx){
+  const {rule,result:r,site,input}=feeValues(ctx),money=n=>feeMoney(n,site);
+  const yearWarning=rule?.year&&ctx.year&&Number(rule.year)!==ctx.year?` · ${ctx.year}年沿用${rule.year}费率估算，请复核`:'';
+  return `<p class="pw-fee-formula">${escapeHtml(feeFormula({...ctx,days:input.days},site,rule))}${r.capped?' · 已达到比例费上限':''}</p><div class="pw-fee-results"><span>固定活动费<b>${money(r.fixed)}</b></span><span>比例活动费<b>${money(r.variable)}</b></span><span class="pw-fee-total">活动费合计<b data-fee-total>${money(r.total)}</b></span>${r.perUnit!==null&&r.perUnit!==undefined?`<span>每件分摊<b>${money(r.perUnit)}</b></span>`:''}${r.sales!==null&&r.sales!==undefined?`<span>${ctx.type==='coupon'?'用券成交销售额':'活动成交销售额'}<b>${money(r.sales)}</b></span>`:''}</div>${r.reason?`<p class="pw-fee-note">${escapeHtml(r.reason)}${r.fixed!==null?'；固定费已列出。':'。'}</p>`:''}<p class="pw-fee-note">${rule?.custom?'自定义收费规则':site==='US'?'依据：你提供的美国站政策表（2026-11-27）':'本站点待设置'}${yearWarning}。不含佣金、配送、广告和税；优惠金额已体现在成交价中。${!maintenance?'本次为临时试算。':''}</p>`;
+}
+function feeInput(ctx,key,value,type='number',extra='') {return `<input type="${type}" value="${escapeHtml(value??'')}" data-fee-key="${escapeHtml(ctx.key)}" data-fee-field="${key}" ${extra}>`;}
+function feePanel(ctx,{heading=true,ruleEditor=true}={}){
+  const {input,site,rule}=feeValues(ctx),key=escapeHtml(ctx.key);
+  return `<section class="pw-fee-panel" data-fee-panel="${key}">${heading?'<div class="pw-fee-head"><h3>活动费用测算</h3><small>按本项整场计费</small></div>':''}<div class="pw-fee-fields"><label>收费站点<select data-fee-key="${key}" data-fee-field="site">${['US','CA','DE','ES','FR','IT','UK'].map(s=>option(s,s,site)).join('')}</select></label><label>测算方式<select data-fee-key="${key}" data-fee-field="mode">${option('quantity','成交价 × 销量',input.mode)}${option('sales','直接填活动销售额',input.mode)}</select></label>${ctx.kind==='calculator'&&rule?.basis==='day'?`<label>计费天数${feeInput(ctx,'days',input.days,'number','min="1" max="3660" step="1"')}</label>`:''}${input.mode==='quantity'?`<label>${ctx.kind==='calculator'?'测算成交价':'成交价（跟随记录）'}${feeInput(ctx,'price',input.price,'number','min="0.01" step="0.01"'+(ctx.kind==='calculator'?'':' readonly'))}</label><label>${ctx.type==='coupon'?'预计用券销量':'预计活动销量'}${feeInput(ctx,'quantity',input.quantity,'number','min="0" step="1" placeholder="未填"')}</label>`:`<label>${ctx.type==='coupon'?'券后且用券的销售额':'促销后活动销售额'}${feeInput(ctx,'sales',input.sales,'number','min="0" step="0.01" placeholder="未填"')}</label>`}</div><div data-fee-results>${feeResultHtml(ctx)}</div>${ctx.record?`<p class="pw-fee-note">${ctx.estimatedGroup?'按同店铺、同ASIN、同类型的连续记录估算为一场；导入数据没有后台 Campaign ID，不能确定真实收费分组。':'沿用应用计划时的计费活动标识。'}固定费不按每日记录重复收取。${ctx.mixedPrices?'本段含不同成交价，建议直接填写整场销售额。':''}</p>`:''}<p class="pw-fee-note">每项按一个独立计费活动估算。多个 ASIN 共用同一 Campaign 时，固定费和封顶以后台整场账单为准，不应逐 ASIN 相加。</p>${ruleEditor?feeRuleEditor(ctx,site,rule):''}</section>`;
+}
+function feeRuleEditor(ctx,site,rule){
+  const r=rule||{fixed:'',basis:'campaign',rate:'',cap:'',year:''};
+  return `<details class="pw-fee-rule-editor"><summary>收费规则设置 · ${escapeHtml(ctx.title)} · ${escapeHtml(site)}</summary><div class="pw-fee-fields"><label>固定费<input data-fee-rule="fixed" type="number" min="0" step="0.01" value="${escapeHtml(r.fixed??'')}"></label><label>固定费计法<select data-fee-rule="basis">${option('campaign','每个独立计费活动',r.basis)}${option('day','每个计费日',r.basis)}</select></label><label>销售额费率 %<input data-fee-rule="rate" type="number" min="0" max="100" step="0.01" value="${escapeHtml(r.rate??'')}"></label><label>比例费封顶（空为无）<input data-fee-rule="cap" type="number" min="0" step="0.01" value="${escapeHtml(r.cap??'')}"></label><label>适用年份（空为通用）<input data-fee-rule="year" type="number" min="2020" max="2100" step="1" value="${escapeHtml(r.year??'')}"></label></div><div class="pw-fee-rule-actions"><button type="button" class="pw-button" data-fee-save-rule="${escapeHtml(ctx.key)}">应用收费规则</button><span class="pw-small">同步本活动的三个入口；价格上限公式独立。</span></div><p class="pw-fee-rule-error" role="alert"></p><p class="pw-fee-note">早鸟减免请确认后台后改固定费，不默认自动减免。${maintenance?'随现有保存操作保存；GitHub版需保存并发布后共享。':'浏览模式仅临时生效；开启编辑后设置可随项目保存。'}</p></details>`;
+}
+function feeUpdateSummaries(){
+  for(const el of root.querySelectorAll('[data-fee-summary]')){const ctx=feeContexts.get(el.dataset.feeSummary);if(ctx)el.textContent=feeShort(ctx);}
+}
+function feeRefreshPanels(){
+  for(const el of root.querySelectorAll('[data-fee-panel]')){const ctx=feeContexts.get(el.dataset.feePanel);if(!ctx)continue;const box=el.querySelector('[data-fee-results]');if(box)box.innerHTML=feeResultHtml(ctx);}
+  feeUpdateSummaries();
+}
+function feeCalculatorContext(){
+  const r=activeScenario(),result=calculateScenario(r,calculatorInputs(),scenarioEdits()),key=state.activeAsin+'|calculator|'+r.id;
+  const ctx={key,kind:'calculator',asin:state.activeAsin,id:r.id,ruleKey:r.id,type:activityFeeType([r.id,r.activity,r.name].join(' ')),title:r.name,site:feeSite(),days:/LD/i.test(r.activity||'')?1:Math.min(7,Number(r.maxDays)||7),price:result.price,year:r.year||Number(TODAY.slice(0,4))};
+  feeContexts.set(key,ctx);return ctx;
+}
+function feeRenderCalculator(){
+  const ctx=feeCalculatorContext();let container=$('pw-fee-calculator');
+  if(!container){container=document.createElement('div');container.id='pw-fee-calculator';$('pw-calculation-result').after(container);}
+  container.innerHTML=feePanel(ctx);
+}
+const feeOldCalc=renderCalculatorResults;
+renderCalculatorResults=function(...args){const result=feeOldCalc(...args);feeRenderCalculator();return result;};
+const feeOldChecked=checkedEvents;
+checkedEvents=function(...args){const events=feeOldChecked(...args);feeLastEvents=events;return events;};
+const feeOldProposal=renderProposalTable;
+renderProposalTable=function(...args){
+  const result=feeOldProposal(...args);
+  const events=new Map(feeLastEvents.map(e=>[e.id,e]));
+  for(const row of root.querySelectorAll('#pw-proposal-table [data-stage-row]')){
+    const e=events.get(row.dataset.stageRow);if(!e)continue;
+    const ctx=feeContext(e),target=row.querySelector('.pw-sim-price,.pw-block-target')||row.querySelector('.pw-sim-check')||row.lastElementChild;
+    if(target&&!row.querySelector('[data-fee-summary]'))target.insertAdjacentHTML('beforeend',`<button type="button" class="pw-fee-summary" data-fee-summary="${escapeHtml(ctx.key)}" data-fee-open="${escapeHtml(ctx.key)}">${escapeHtml(feeShort(ctx))}</button>`);
+  }
+  return result;
+};
+const feeOldBasis=plannerPriceBasis;
+plannerPriceBasis=function(event){const ctx=feeActiveBasis||feeContext(event);return feeOldBasis(event)+feePanel(ctx);};
+const feeOldPhaseBasis=phaseShowBasis;
+phaseShowBasis=function(id){
+  const group=phaseGroups.find(g=>g.id===id);if(!group)return feeOldPhaseBasis(id);
+  const ctx=feeForRecord(group);feeActiveBasis=ctx;
+  try{feeOldPhaseBasis(id);}finally{feeActiveBasis=null;}
+  if(!$('pw-stage-popup').querySelector('[data-fee-panel]'))$('pw-stage-popup').insertAdjacentHTML('beforeend',feePanel(ctx));
+};
+const feeOldEditor=openEditor;
+openEditor=function(id){feeOldEditor(id);const row=allRows().find(r=>r.id===id);if(!row)return;const ctx=feeForRecord(feeRecordGroup(row));$('pw-editor').querySelector('.pw-editor-actions').insertAdjacentHTML('beforebegin',feePanel(ctx));};
+const feeOldCampaign=showCampaignDetails;
+showCampaignDetails=function(group){feeOldCampaign(group);const ctx=feeForRecord(group);$('pw-campaign-dialog').insertAdjacentHTML('beforeend',feePanel(ctx));};
+const feeOldPreview=planPreview;
+planPreview=function(rows,asin,events){
+  const result=feeOldPreview(rows,asin,events);
+  for(const e of events.filter(e=>e.selected!==false&&e.ok)){
+    for(const row of result.additions||[])if(row.date>=e.start&&row.date<=e.end)row.feeStageId=e.id;
+    for(const item of result.updates||[])if(item.after.date>=e.start&&item.after.date<=e.end)item.after.feeStageId=e.id;
+  }
+  return result;
+};
+const feeOldBusinessFingerprint=businessFingerprint;
+businessFingerprint=function(s){return feeOldBusinessFingerprint(s)+'|'+JSON.stringify(s.activityFees||null);};
+root.addEventListener('input',event=>{
+  const el=event.target;if(!el.matches('[data-fee-field]'))return;
+  event.stopImmediatePropagation();if(el.tagName==='SELECT')return;const ctx=feeContexts.get(el.dataset.feeKey);if(!ctx)return;
+  const previous=feeBook().inputs[ctx.key]||{};feeWrite('inputs',ctx.key,{...previous,[el.dataset.feeField]:el.value});feeRefreshPanels();
+},true);
+root.addEventListener('change',event=>{
+  const el=event.target;if(!el.matches('[data-fee-field]'))return;
+  event.stopImmediatePropagation();if(el.tagName!=='SELECT')return;const ctx=feeContexts.get(el.dataset.feeKey);if(!ctx)return;
+  const previous=feeBook().inputs[ctx.key]||{};feeWrite('inputs',ctx.key,{...previous,[el.dataset.feeField]:el.value});
+  if(['mode','site'].includes(el.dataset.feeField))el.closest('[data-fee-panel]').outerHTML=feePanel(ctx);else feeRefreshPanels();
+},true);
+root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-fee-open],[data-fee-save-rule]');if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const ctx=feeContexts.get(button.dataset.feeOpen||button.dataset.feeSaveRule);if(!ctx)return;
+  if(button.dataset.feeOpen){showX('pw-stage-popup',`<div class="pw-detail-head"><h3>${escapeHtml(ctx.title)} · 活动费用</h3><button type="button" class="pw-quiet-button" data-compact="close-stage-popup">关闭</button></div>${feePanel(ctx)}`);return;}
+  const panel=button.closest('[data-fee-panel]'),box=button.closest('.pw-fee-rule-editor'),get=k=>box.querySelector('[data-fee-rule="'+k+'"]').value,site=feeValues(ctx).site;
+  try{
+    let fixed=activityFeeNumber(get('fixed')),rate=activityFeeNumber(get('rate')),cap=get('cap')===''?null:activityFeeNumber(get('cap'));const year=get('year')===''?null:Number(get('year'));
+    if(fixed===null||rate===null||rate>100||get('cap')!==''&&cap===null||year!==null&&(!Number.isInteger(year)||year<2020||year>2100))throw Error('请填写有效固定费和费率；无收费请明确填0。');
+    fixed=activityFeeCents(fixed)/100;rate=Math.round((rate+Number.EPSILON)*100)/100;if(cap!==null)cap=activityFeeCents(cap)/100;
+    feeWrite('rules',site+'|'+ctx.ruleKey,{fixed,basis:get('basis'),rate,cap,year,source:'手动确认',updatedAt:TODAY});
+    for(const field of ['fixed','rate','cap'])box.querySelector('[data-fee-rule="'+field+'"]').value=({fixed,rate,cap})[field]??'';
+    panel.querySelector('[data-fee-results]').innerHTML=feeResultHtml(ctx);box.querySelector('.pw-fee-rule-error').textContent='已应用到同站点、同类活动费用测算。';feeRefreshPanels();
+  }catch(error){box.querySelector('.pw-fee-rule-error').textContent=error.message;}
+},true);
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
