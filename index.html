@@ -4171,7 +4171,7 @@ async function autoRefreshStatus(){
 async function openAutoDialog(){
   if(LOCAL_FROZEN)return;
   if(!localConnected)throw Error('请先下载并启动自动版组件，点击“连接电脑数据库”。');
-  autoStatus=await autoRequest('status');
+  autoStatus=await autoRequest('status');await autoReconcile(autoStatus);
   const disabled=maintenance?'':'disabled',settings=autoStatus.settings,asins=productAsins(state);
   showX('pw-auto-dialog',`<div class="pw-detail-head"><h2>中台导入 / 自动抓价</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><p id="pw-auto-schedule" class="pw-small"></p>
     <details class="pw-auto-step pw-auto-browser"><summary><b>1</b> 连接设置 <small>首次检查，之后无需重复设置</small></summary><div class="pw-auto-form">
@@ -4295,8 +4295,92 @@ window.addEventListener('click',async event=>{
     $('pw-auto-error').textContent='';await autoRefreshStatus();
   }catch(error){const el=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-management-dialog')?.open?$('pw-management-error'):$('pw-auto-preview')?.open?$('pw-auto-preview-error'):$('pw-auto-error');if(el)el.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
 },true);
-if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||maintenance||autoBusy||document.hidden)return;autoBusy=true;try{const result=await autoRequest('status');if(result.databaseRevision!==localRevision){const view={page:state.page,start:state.start,end:state.end,month:state.month,view:state.view,selectedAsins:state.selectedAsins};await localReload(true);Object.assign(state,view);renderAll();}}catch{}finally{autoBusy=false;}},15000);
+if(!LOCAL_FROZEN)setInterval(async()=>{if(!localConnected||autoBusy||document.hidden)return;autoBusy=true;try{await autoRefreshStatus();}catch{}finally{autoBusy=false;}},15000);
 
+
+// Capture revision reconciliation 2026.12.09
+// Native revision checks remain authoritative. Never replace a newer project with a stale page.
+let autoReconciling=null;
+function autoHasOpenDraft(){
+  const focused=document.activeElement;
+  return phasePending.size>0||!!$('pw-editor')?.open||!!importPreview||
+    !!(focused&&root.contains(focused)&&focused.matches('input,textarea,select,[contenteditable="true"]')&&!focused.closest('#pw-auto-dialog'));
+}
+function autoHasUnsavedWork(){return localChanged()||autoHasOpenDraft();}
+function autoRevisionNotice(){
+  const el=$('pw-auto-data-changed');if(!el||!autoStatus)return;
+  const changed=autoStatus.databaseRevision!==localRevision;el.hidden=!changed;
+  if(!changed)return;
+  el.innerHTML=autoHasUnsavedWork()?
+    '后台已保存新价格；本页还有未保存内容，未覆盖。<button class="pw-quiet-button" data-auto="reload">备份本页并读取最新数据</button>':
+    '后台已保存新价格。<button class="pw-quiet-button" data-auto="reload">读取最新数据</button>';
+}
+function autoAcceptLoaded(loaded){
+  const editing=maintenance,view={};
+  for(const key of ['page','start','end','month','view','selectedAsins','activeAsin','status','activityFilter','rangePreset','anchor','anchorAuto','pageIndex'])view[key]=structuredClone(state[key]);
+  clearTimeout(localAutoTimer);
+  if(loaded.project)localAccept(loaded.project);
+  Object.assign(state,view);
+  localRevision=loaded.revision;localPath=loaded.databasePath||localPath;localBackupPath=loaded.backupPath||localBackupPath;
+  localWarning=loaded.warning||'';localLastSaved=loaded.savedAt||'';localConnected=true;localError='';localPending=null;maintenance=editing;
+  localSaved=localSignature();
+  // A later "discard session" must not remove prices already saved by the capture worker.
+  if(editing)localEditCheckpoint();
+  renderAll();clearTimeout(localAutoTimer);localSaved=localSignature();localSync();autoRevisionNotice();
+  const error=$('pw-auto-error');if(error)error.textContent='';
+}
+async function autoReconcile(status,{force=false}={}){
+  if(autoReconciling)return autoReconciling;
+  if(LOCAL_FROZEN||!localConnected||localSaving||localDiscarding||autoHasUnsavedWork())return false;
+  if(!force&&!localError&&status.databaseRevision===localRevision)return false;
+  autoReconciling=(async()=>{
+    const revision=localRevision,signature=localSignature(),loaded=await desktopRequest('load');
+    // Recheck after I/O: typing or another save while loading must never be discarded.
+    if(localSaving||localDiscarding||localRevision!==revision||localSignature()!==signature||autoHasOpenDraft())return false;
+    autoAcceptLoaded(loaded);return true;
+  })();
+  try{return await autoReconciling;}finally{autoReconciling=null;}
+}
+const autoRevisionWrite=localWriteProject;
+localWriteProject=async function(){
+  if(LOCAL_FROZEN||!maintenance)return false;
+  clearTimeout(localAutoTimer);
+  if(localSaving)return localSaving;
+  // An unchanged page has nothing to write, especially after a worker updates SQLite.
+  if(!localChanged()){localPending=null;return true;}
+  try{return await autoRevisionWrite();}
+  catch(error){
+    if(error.conflict){error.message='后台抓价或其他窗口已保存新数据。本页修改尚未保存，已保留；请先备份本页，再读取最新数据。';localError=error.message;localSync();autoRevisionNotice();}
+    throw error;
+  }
+};
+saveLocalWorkspace=localWriteProject;
+autoRefreshStatus=async function(){
+  autoStatus=await autoRequest('status');
+  await autoReconcile(autoStatus);
+  autoTaskList();autoJobs();autoRevisionNotice();
+};
+autoSaveBeforeRun=async function(){
+  if(!maintenance)throw Error('请先点击“开始编辑”，再导入或新增任务。');
+  if(!localConnected)throw Error('请先启动自动版组件，并连接电脑数据库。');
+  if(localSaving)await localSaving;
+  await autoRefreshStatus();
+  if(localError)throw Error(localError+' 可点击“备份本页并读取最新数据”恢复。');
+  if(autoStatus.databaseRevision!==localRevision&&autoHasUnsavedWork())throw Error('后台已保存新价格，本页还有未保存内容。请先备份本页并读取最新数据，再执行任务。');
+  await localWriteProject();if(localChanged())await localWriteProject();
+};
+autoReadLatest=async function(){
+  clearTimeout(localAutoTimer);
+  if(localSaving){try{await localSaving;}catch{}clearTimeout(localAutoTimer);}
+  if(autoHasOpenDraft())throw Error('请先完成或取消正在编辑的表单、排期或导入预览，再读取最新数据。');
+  if(localChanged()){
+    if(!confirm('后台新价格已保存。本页还有未保存修改，将先下载本页业务备份，再读取后台最新数据。是否继续？'))return;
+    localBackup();
+  }
+  const revision=localRevision,signature=localSignature(),loaded=await desktopRequest('load');
+  if(localSaving||localRevision!==revision||localSignature()!==signature||autoHasOpenDraft())throw Error('读取期间本页又有修改，已保留。请完成修改后重试。');
+  autoAcceptLoaded(loaded);closeX('pw-auto-preview');await openAutoDialog();
+};
 
 // Activity fee extension 2026.12.08
 // Extra promotion fees only. Currency amounts use integer cents; percentage rates use bps.
