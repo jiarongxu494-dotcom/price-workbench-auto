@@ -14,8 +14,9 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen, Request
 from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
+from evidence import snapshot_image
 
-BUILD = '2026.12.10-promotion-r1'
+BUILD = '2026.12.10-sales-r3'
 
 
 class AutoHandler(Handler):
@@ -49,6 +50,14 @@ class AutoHandler(Handler):
                         raise ValueError('正在导入或抓价，请等待任务完成后重试。')
                     self.server.stopping.set()
                     value = {'stopping': True}
+                elif action == 'snapshot-image':
+                    image, mime = snapshot_image(self.server.automation, data.get('id'), data.get('thumbnail', True) is not False)
+                    self.send_response(200)
+                    self.send_header('Content-Type', mime)
+                    self.send_header('Content-Length', str(len(image)))
+                    self.end_headers()
+                    self.wfile.write(image)
+                    return
                 elif action == 'register':
                     script = self.server.root / 'register_schedule.ps1'
                     result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),

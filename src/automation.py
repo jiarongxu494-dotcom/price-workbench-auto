@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from storage import Conflict
+from evidence import snapshot_image_path
+from sales import normalize_sales, merge_sales, business_today
 
 BEIJING = timezone(timedelta(hours=8))
 SLOTS = ("02:00", "08:00", "20:00")
@@ -314,12 +316,17 @@ class Automation:
         task = {**previous, **target, "id": task_id, "enabled": bool(data.get("enabled", True)),
                 "createdAt": previous.get("createdAt", stamp()), "updatedAt": stamp(),
                 "startDate": previous.get("startDate", now().astimezone(BEIJING).date().isoformat())}
+        task['salesEnabled'] = bool(data.get('salesEnabled', previous.get('salesEnabled', False)))
+        if previous and any(previous.get(k)!=target[k] for k in ('asin','site')):
+            for key in ('salesInitialImported','storeId','sourceStore','salesLastStatus','salesLastRunAt','salesLastMessage'):task.pop(key,None)
+            task['salesEnabled']=False
         self.put("auto_tasks", task_id, task)
         return task
 
     def snapshots(self, asin, day):
         with self.db.connect() as conn:
-            return [json.loads(r[0]) for r in conn.execute("SELECT payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
+            rows = [(r[0], json.loads(r[1])) for r in conn.execute("SELECT id,payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
+        return [{**row, 'snapshotId': identity, 'hasImage': bool(snapshot_image_path(self, identity))} for identity, row in rows]
 
     def record_snapshot(self, row, status="success", error=None, slot=None):
         identity = hashlib.sha256((row["asin"] + row["sourceTime"] + row.get("source", "")).encode()).hexdigest()
@@ -328,6 +335,8 @@ class Automation:
             conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
 
     def start(self, kind, target, task_id=None, slot=None):
+        if kind not in ('capture','import','login','sales-login','sales-import','sales-daily'):
+            raise ValueError('自动化任务类型无效。')
         self.validate_target(target)
         if not self.db.load()["project"]:
             raise ValueError("请先连接电脑数据库并保存项目，再执行导入或抓价。")
@@ -355,7 +364,8 @@ class Automation:
         folder.mkdir(parents=True, exist_ok=True)
         config = {**config, 'output': str(folder / 'result.json')}
         (folder / 'input.json').write_text(json.dumps(config), encoding='utf-8')
-        command = [self.node_runtime(), str(self.root / 'browser_worker.mjs'), str(folder / 'input.json')]
+        worker = 'lingxing_worker.mjs' if config['kind'].startswith('sales-') else 'browser_worker.mjs'
+        command = [self.node_runtime(), str(self.root / worker), str(folder / 'input.json')]
         with (folder / 'worker.log').open('w', encoding='utf-8') as log:
             child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8',
                                      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), cwd=self.root)
@@ -410,6 +420,11 @@ class Automation:
                       "output": str(folder / "result.json"),
                       "ranges": split_ranges(now().astimezone(BEIJING).date().isoformat())}
             workspace = self.db.load()["project"]["state"]
+            if job['kind'].startswith('sales-'):
+                product=workspace.get('products',{}).get(target['asin'],{})
+                config.update(store=target.get('store') or product.get('store',''))
+                if not config['store'] and job['kind']!='sales-login':
+                    self.update_job(job_id,status='failed',stage='请先在 ASIN 管理中填写店铺，再同步销量。',finishedAt=stamp());return
             settings = workspace.get("productSettings", {}).get(target["asin"], {})
             config["referenceListPrice"] = settings.get("listPrice")
             if config["referenceListPrice"] is None and workspace.get("activeAsin") == target["asin"]:
@@ -418,7 +433,21 @@ class Automation:
             try:
                 result = self.run_worker(config, folder, job_id)
                 front_returned = True
-                if job["kind"] == "login":
+                if job['kind'].startswith('sales-'):
+                    self.put('auto_config','salesLoginStatus',{'status':'connected','checkedAt':stamp(),'message':'领星已连接'})
+                    if job['kind']=='sales-login':
+                        self.update_job(job_id,status='success',stage='领星已连接，可导入近90天销量',progress=100,finishedAt=stamp())
+                    else:
+                        rows=normalize_sales(result.get('rows',[]),{**target,'store':config['store'],**result.get('selection',{})})
+                        if not rows:raise ValueError('领星未返回有效日销量，原有数据保留。')
+                        with self.db.lock:
+                            if job.get('taskId') and not self.task(job['taskId'])['enabled']:raise ValueError('任务已暂停，未写入销量。')
+                            current=self.db.load();self.db.create_backup()
+                            self.db.save(merge_sales(current['project'],rows),current['revision'],'sales-'+job_id)
+                            if job.get('taskId'):
+                                task=self.task(job['taskId']);task.update(salesEnabled=True,salesInitialImported=True,**result.get('selection',{}));self.put('auto_tasks',task['id'],task)
+                        self.update_job(job_id,status='success',stage=f'已同步 {len(rows)} 天销量与销售额',progress=100,finishedAt=stamp(),salesDays=len(rows),businessDate=result.get('businessDate'))
+                elif job["kind"] == "login":
                     self.put('auto_config', 'loginStatus', {'status': 'connected', 'checkedAt': stamp(), 'message': '中台已连接'})
                     self.update_job(job_id, status="success", stage="中台登录成功，可以导入近90天价格", progress=100, finishedAt=stamp())
                 elif job["kind"] == "import":
@@ -443,6 +472,8 @@ class Automation:
                 self.update_job(job_id, status="failed", stage=message, finishedAt=stamp())
                 if job['kind'] == 'login':
                     self.put('auto_config', 'loginStatus', {'status': 'failed', 'checkedAt': stamp(), 'message': '未连接，请检查钉钉登录'})
+                if job['kind'].startswith('sales-'):
+                    self.put('auto_config','salesLoginStatus',{'status':'failed','checkedAt':stamp(),'message':message})
                 if job["kind"] == "capture":
                     instant = stamp()
                     day = now().astimezone(BEIJING).date().isoformat()
@@ -464,14 +495,18 @@ class Automation:
                         try:
                             task = self.task(job["taskId"])
                             latest = self.get_job(job_id)
-                            task.update(lastRunAt=latest.get("finishedAt"), lastStatus=latest["status"], lastMessage=latest["stage"])
-                            if latest["status"] == "success":
+                            if job['kind'].startswith('sales-'):
+                                task.update(salesLastRunAt=latest.get('finishedAt'),salesLastStatus=latest['status'],salesLastMessage=latest['stage'])
+                            else:task.update(lastRunAt=latest.get("finishedAt"), lastStatus=latest["status"], lastMessage=latest["stage"])
+                            if latest["status"] == "success" and not job['kind'].startswith('sales-'):
                                 task["lastSuccessAt"] = latest["finishedAt"]
                             self.put("auto_tasks", task["id"], task)
                         except ValueError:
                             pass
 
     def apply_capture(self, observation, job):
+        if observation.get('source') == 'Amazon前台':
+            observation['snapshotJobId'] = job['id']
         if money(observation.get("price")) is None or money(observation.get("list")) is None:
             raise ValueError("未取得有效推荐报价，本次未覆盖每日记录。")
         if job.get("taskId"):
@@ -543,7 +578,10 @@ class Automation:
             schedule = {"installed": False}
         with self.db.connect() as conn:
             login = conn.execute("SELECT payload FROM auto_config WHERE id='loginStatus'").fetchone()
+            sales_login=conn.execute("SELECT payload FROM auto_config WHERE id='salesLoginStatus'").fetchone()
         return {"tasks": tasks, "jobs": jobs, "settings": self.config(), 'loginStatus': json.loads(login[0]) if login else None,
+                'features':['daily-sales','snapshot-thumbnails'],
+                'salesLoginStatus':json.loads(sales_login[0]) if sales_login else None,
                 'defaultDownloadPath': str(default_downloads(self.config())), "downloadPath": self.config().get("downloadDir") or str(default_downloads(self.config())),
                 "schedule": schedule, "timezone": "Asia/Shanghai", "times": SLOTS, "databaseRevision": self.db.load()["revision"]}
 
@@ -555,6 +593,7 @@ class Automation:
             return []
         slot = available[-1]
         started = []
+        due = datetime.fromisoformat(instant.date().isoformat() + 'T' + slot + ':00+08:00')
         for task in self.list_json("auto_tasks"):
             if task.get("deleted") or not task.get("enabled"):
                 continue
@@ -571,6 +610,16 @@ class Automation:
             with self.db.connect() as conn:
                 conn.execute("INSERT OR IGNORE INTO auto_slots VALUES(?,?)", (key, stamp()))
             started.append(job["id"])
+        if not started and not any(j['status'] in ('queued','running') for j in self.list_json('auto_jobs')):
+            for task in self.list_json('auto_tasks'):
+                if task.get('deleted') or not task.get('enabled') or not task.get('salesEnabled'):continue
+                if datetime.fromisoformat(task['createdAt'])>due:continue
+                key='sales:'+task['id']+':'+instant.date().isoformat()+':'+slot
+                with self.db.connect() as conn:
+                    if conn.execute('SELECT 1 FROM auto_slots WHERE id=?',(key,)).fetchone():continue
+                job=self.start('sales-daily' if task.get('salesInitialImported') else 'sales-import',task,task['id'],slot)
+                with self.db.connect() as conn:conn.execute('INSERT OR IGNORE INTO auto_slots VALUES(?,?)',(key,stamp()))
+                started.append(job['id']);break
         return started
 
     def dispatch(self, route, data):
@@ -604,6 +653,13 @@ class Automation:
             return self.status()
         if route == "task-save":
             return self.save_task(data)
+        if route in ('sales-sync','sales-enable','sales-login'):
+            task=self.task(data.get('id'))
+            if route=='sales-enable':
+                task.update(salesEnabled=bool(data.get('enabled')),updatedAt=stamp());self.put('auto_tasks',task['id'],task);return self.status()
+            if not task['enabled']:raise ValueError('请先恢复此任务。')
+            kind='sales-login' if route=='sales-login' else 'sales-import' if data.get('initial') or not task.get('salesInitialImported') else 'sales-daily'
+            return self.start(kind,task,task['id'])
         if route in ("task-pause", "task-delete"):
             task = self.task(data.get("id"))
             task.update(enabled=bool(data.get("enabled", False)) if route == "task-pause" else False, updatedAt=stamp())

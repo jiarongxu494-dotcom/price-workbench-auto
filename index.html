@@ -26,6 +26,49 @@
 @media(max-width:1360px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#ad600s-price-workspace .pw-metrics[data-has-asp="true"]{grid-template-columns:minmax(0,1fr)}}
+</style><style id="pw-snapshot-thumbnail-style">#ad600s-price-workspace .pw-auto-snapshot{display:grid;grid-template-columns:minmax(170px,1fr) minmax(230px,1.25fr) 94px;align-items:center;gap:16px}
+#ad600s-price-workspace .pw-snapshot-thumb{display:flex;flex-direction:column;gap:3px;align-items:center;padding:3px;background:var(--pw-surface);border:1px solid var(--pw-line);border-radius:5px;cursor:zoom-in;color:var(--pw-muted);font:inherit;font-size:11px;transition:transform .15s,border-color .15s}
+#ad600s-price-workspace .pw-snapshot-thumb:hover{transform:scale(1.06);border-color:var(--pw-accent)}
+#ad600s-price-workspace .pw-snapshot-thumb img{display:block;width:88px;height:59px;object-fit:cover;object-position:top;border-radius:3px;background:#eceff2}
+#ad600s-price-workspace .pw-snapshot-unavailable{color:var(--pw-muted);text-align:center;font-size:11px}
+#ad600s-price-workspace .pw-snapshot-image-dialog{width:min(1420px,96vw);max-width:96vw;padding:16px;max-height:94vh}
+#ad600s-price-workspace .pw-snapshot-image-body{overflow:auto;max-height:calc(94vh - 85px)}
+#ad600s-price-workspace .pw-snapshot-image-body img{display:block;width:100%;height:auto}
+@media(max-width:650px){#ad600s-price-workspace .pw-auto-snapshot{grid-template-columns:minmax(0,1fr) 78px;gap:8px}#ad600s-price-workspace .pw-auto-snapshot>small:first-child{grid-column:1 / -1}#ad600s-price-workspace .pw-snapshot-thumb img{width:70px;height:47px}}
+</style><style id="pw-sales-style">#ad600s-price-workspace .pw-sales-overview-head{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:8px 0 20px}
+#ad600s-price-workspace[data-page=overview] .pw-anchor{display:none}
+#ad600s-price-workspace .pw-sales-overview-head h2{margin:0 0 6px;font-size:22px}
+#ad600s-price-workspace .pw-sales-overview-head p{margin:0;color:var(--pw-muted);font-size:14px}
+#ad600s-price-workspace .pw-sales-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#ad600s-price-workspace .pw-sales-kpis>div{padding:20px;background:var(--pw-panel,#fff);border:1px solid var(--pw-line);border-radius:12px;display:flex;flex-direction:column;gap:9px}
+#ad600s-price-workspace .pw-sales-kpis span{color:var(--pw-muted);font-size:14px}
+#ad600s-price-workspace .pw-sales-kpis strong{font-size:29px;line-height:1.25;font-variant-numeric:tabular-nums}
+#ad600s-price-workspace .pw-sales-kpis small,#ad600s-price-workspace .pw-sales-freshness{font-size:12px;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-sales-freshness{margin:12px 0 22px}
+#ad600s-price-workspace .pw-sales-alert-panel{margin-bottom:24px}
+#ad600s-price-workspace .pw-sales-alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+#ad600s-price-workspace .pw-sales-alerts button{border:1px solid #e3cfae;border-left:3px solid #c58a36;background:#fffaf2;text-align:left;border-radius:7px;padding:11px 13px;display:flex;flex-direction:column;gap:5px;cursor:pointer;color:#725020}
+#ad600s-price-workspace .pw-sales-alerts b{font-size:14px}
+#ad600s-price-workspace .pw-sales-alerts span{font-size:12px;line-height:1.5}
+#ad600s-price-workspace .pw-sales-alerts button:hover{background:#fff2d9;border-color:#bc8d48}
+#ad600s-price-workspace .pw-sales-table table{width:100%;border-collapse:collapse;font-size:14px}
+#ad600s-price-workspace .pw-sales-table th,#ad600s-price-workspace .pw-sales-table td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--pw-line);white-space:nowrap}
+#ad600s-price-workspace .pw-sales-table small,#ad600s-price-workspace .pw-sales-cell small{display:block;color:var(--pw-muted);font-size:11px;margin-top:4px}
+#ad600s-price-workspace .pw-sales-record{display:flex;gap:16px;flex-wrap:wrap;background:var(--pw-soft,#f4f6fb);padding:12px 15px;border-radius:7px;margin:8px 0 18px;font-size:14px}
+#ad600s-price-workspace .pw-sales-tooltip{border-top:1px solid var(--pw-line);padding-top:8px;font-size:12px}
+#ad600s-price-workspace .pw-calendar-sales{display:block;font-size:11px;line-height:1.5;color:var(--pw-muted);white-space:normal}
+#ad600s-price-workspace .pw-sales-formula{padding:14px;background:var(--pw-soft,#f4f6fb);margin:12px 0}
+#ad600s-price-workspace .pw-sales-formula b{font-size:25px;margin-right:12px}
+#ad600s-price-workspace .pw-sales-sync-list>div{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:15px 0;border-bottom:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-sales-sync-list>div>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#ad600s-price-workspace .pw-sales-sync-list small{display:block;font-size:12px;color:var(--pw-muted);margin-top:6px}
+#ad600s-price-workspace .pw-sales-auto-entry{margin-top:12px}
+#ad600s-price-workspace .pw-sales-selection{min-width:150px}
+#ad600s-price-workspace .pw-sales-asin-label{min-width:180px}
+#ad600s-price-workspace[data-sales-filters=product] .pw-global-filters>label:not(.pw-sales-selection),#ad600s-price-workspace[data-sales-filters=product] #pw-range,#ad600s-price-workspace[data-sales-filters=product] .pw-global-filters>.pw-segment{display:none}
+#ad600s-price-workspace .pw-sales-highlight{outline:3px solid #d2a35e;outline-offset:5px;transition:outline-color .2s}
+@media(max-width:900px){#ad600s-price-workspace .pw-sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace .pw-sales-sync-list>div{align-items:flex-start;flex-direction:column}}
+@media(max-width:600px){#ad600s-price-workspace .pw-sales-overview-head{align-items:flex-start;flex-direction:column}#ad600s-price-workspace .pw-sales-kpis strong{font-size:24px}#ad600s-price-workspace .pw-sales-kpis>div{padding:14px}}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -3951,7 +3994,7 @@ rangeUpdateMessage=function(events){
 const toolSite='https://jiarongxu494-dotcom.github.io/price-workbench-auto/';
 const toolGuide=document.createElement('aside');toolGuide.id='pw-tool-online-guide';toolGuide.className='pw-tool-online-guide';
 toolGuide.innerHTML='<div><b>首次使用：启动本地保存组件</b><p>下载并完整解压自动版启动包，双击“启动自动版.cmd”。组件安装在本机固定目录，随后连接数据库、添加ASIN抓价任务。</p><small>已有本地后台运行时可直接连接；如浏览器询问本地网络访问，请允许此工作台连接你的电脑。</small></div><a class="pw-button pw-primary" download="price-workbench-auto-windows.zip">下载 Windows 启动包</a>';
-toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.10-promotion-r1/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
+toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.10-sales-r3/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
 const toolPreviousSync=localSync;
 localSync=function(){toolPreviousSync();toolGuide.hidden=LOCAL_FROZEN||localConnected;if(!LOCAL_FROZEN&&!localConnected){$('pw-local-status').textContent='等待连接本地保存组件';$('pw-local-detail').textContent='先启动本地组件，再点击“连接电脑数据库”。首次使用可下载启动包。';localEmpty.querySelector('p').textContent='连接本地保存组件后，点击“开始编辑”上传自己的价格数据。';}};
 
@@ -4160,7 +4203,7 @@ function autoLoginStatus(){
 }
 function autoJobs(){
   const el=$('pw-auto-jobs');if(!el||!autoStatus)return;
-  el.innerHTML=autoStatus.jobs.slice(0,6).map(job=>`<div class="pw-auto-job"><div><b>${job.kind==='import'?'中台90天导入':job.kind==='login'?'中台登录':'每日抓价'} · ${escapeHtml(job.target.asin)}</b><small>${autoTime(job.createdAt)} · ${escapeHtml(job.stage)}</small>${['queued','running'].includes(job.status)?`<progress max="100" value="${job.progress||0}" aria-label="${escapeHtml(job.stage)}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">确认取数</button>`:''}${job.status==='success'?`<span class="pw-good">${job.kind==='login'?'已连接':job.fallback?'中台补取':'已保存'}</span>`:''}${job.status==='failed'?'<span class="pw-warn">未完成</span>':''}</div>`).join('')||'<small class="pw-small">暂无执行记录</small>';
+  el.innerHTML=autoStatus.jobs.slice(0,6).map(job=>`<div class="pw-auto-job"><div><b>${job.kind==='import'?'中台90天导入':job.kind==='login'?'中台登录':job.kind.startsWith('sales-')?'领星销量':'每日抓价'} · ${escapeHtml(job.target.asin)}</b><small>${autoTime(job.createdAt)} · ${escapeHtml(job.stage)}</small>${['queued','running'].includes(job.status)?`<progress max="100" value="${job.progress||0}" aria-label="${escapeHtml(job.stage)}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">确认取数</button>`:''}${job.status==='success'?`<span class="pw-good">${job.kind==='login'?'已连接':job.fallback?'中台补取':'已保存'}</span>`:''}${job.status==='failed'?'<span class="pw-warn">未完成</span>':''}</div>`).join('')||'<small class="pw-small">暂无执行记录</small>';
   const summary=$('pw-auto-log-summary');if(summary){const current=autoStatus.jobs.find(job=>['queued','running','preview'].includes(job.status));summary.textContent=current?'执行进度 · '+current.stage:'执行进度与最近结果';}
   const currentBox=$('pw-auto-current');if(currentBox){const job=autoStatus.jobs.find(job=>['queued','running','preview'].includes(job.status));currentBox.hidden=!job;currentBox.innerHTML=job?`<div class="pw-auto-job"><div><b>${escapeHtml(job.stage)}</b>${job.status!=='preview'?`<progress max="100" value="${job.progress||0}"></progress>`:''}</div>${job.status==='preview'?`<button class="pw-button pw-primary" data-auto="preview" data-auto-id="${job.id}">预览并确认导入</button>`:''}</div>`:'';}
 }
@@ -4237,7 +4280,8 @@ const autoOpenEditor=openEditor;
 openEditor=function(id){autoOpenEditor(id);const manage=$('pw-editor').querySelector('[data-management="new-type"]');if(manage){delete manage.dataset.management;manage.dataset.auto='types';manage.textContent='管理类型';}const existing=allRows().find(r=>r.id===id);autoTypeOptions($('pw-edit-type'),existing?.type||$('pw-edit-type')?.value||'平销',!!existing);if(!id||LOCAL_FROZEN||!localConnected)return;const row=existing;if(!row)return;
   const host=$('pw-editor');host.querySelector('#pw-auto-snapshots')?.remove();host.insertAdjacentHTML('beforeend',`<section id="pw-auto-snapshots" class="pw-auto-snapshots"><h3>当日抓取明细</h3><small>读取中…</small></section>`);
   autoRequest('snapshots',{asin:rowAsin(row),date:row.date}).then(({items})=>{const el=$('pw-auto-snapshots');if(!el||editorId!==id)return;
-    el.innerHTML=`<h3>当日抓取明细</h3>${row.planMismatch?`<p class="pw-warn"><b>请检查价格</b> · 原计划 ${money(row.plannedBefore?.price)}，抓取 ${money(row.price)}</p>`:''}${row.priceBasis?`<p class="pw-small">${escapeHtml(row.priceBasis)}</p>`:''}${items.length?items.map(s=>`<div class="pw-auto-snapshot"><small>${s.sourceTime} ${s.sourceTimezone||''}<br>北京时间 ${autoTime(s.sourceTime.endsWith('Z')||/[+-]\d\d:\d\d$/.test(s.sourceTime)?s.sourceTime:s.sourceTime+'+08:00')} · ${escapeHtml(s.source||'')}${s.slot?' · '+s.slot+'定时':''}</small><span>${s.captureStatus==='failed'?`<b class="pw-warn">抓取失败</b> ${escapeHtml(s.error||'')}`:`挂价 ${money(s.list)} · 成交/估算 ${money(s.price)} · ${escapeHtml(s.type||'待确认')}${s.ranks?.length?`<br><small>${s.ranks.map(r=>'#'+r.rank+' '+escapeHtml(r.name)).join('；')}</small>`:''}${s.needsReview?'<small class="pw-warn">活动或优惠条件待核对</small>':''}`}</span></div>`).join(''):'<small>此日期没有自动版抓取快照；原导入时间 '+escapeHtml(row.sourceTime||'未提供')+'。</small>'}`;
+    el.innerHTML=`<h3>当日抓取明细</h3>${row.planMismatch?`<p class="pw-warn"><b>请检查价格</b> · 原计划 ${money(row.plannedBefore?.price)}，抓取 ${money(row.price)}</p>`:''}${row.priceBasis?`<p class="pw-small">${escapeHtml(row.priceBasis)}</p>`:''}${items.length?items.map(s=>`<div class="pw-auto-snapshot"><small>${s.sourceTime} ${s.sourceTimezone||''}<br>北京时间 ${autoTime(s.sourceTime.endsWith('Z')||/[+-]\d\d:\d\d$/.test(s.sourceTime)?s.sourceTime:s.sourceTime+'+08:00')} · ${escapeHtml(s.source||'')}${s.slot?' · '+s.slot+'定时':''}</small><span>${s.captureStatus==='failed'?`<b class="pw-warn">抓取失败</b> ${escapeHtml(s.error||'')}`:`挂价 ${money(s.list)} · 成交/估算 ${money(s.price)} · ${escapeHtml(s.type||'待确认')}${s.ranks?.length?`<br><small>${s.ranks.map(r=>'#'+r.rank+' '+escapeHtml(r.name)).join('；')}</small>`:''}${s.needsReview?'<small class="pw-warn">活动或优惠条件待核对</small>':''}`}</span>${snapshotThumbnailHtml(s)}</div>`).join(''):'<small>此日期没有自动版抓取快照；原导入时间 '+escapeHtml(row.sourceTime||'未提供')+'。</small>'}`;
+    loadSnapshotThumbnails(el);
   }).catch(error=>{const el=$('pw-auto-snapshots');if(el)el.textContent=error.message;});
 };
 const autoRecords=renderRecords;
@@ -4304,7 +4348,7 @@ let autoReconciling=null;
 function autoHasOpenDraft(){
   const focused=document.activeElement;
   return phasePending.size>0||!!$('pw-editor')?.open||!!importPreview||
-    !!(focused&&root.contains(focused)&&focused.matches('input,textarea,select,[contenteditable="true"]')&&!focused.closest('#pw-auto-dialog'));
+    !!(focused&&root.contains(focused)&&focused.matches('input,textarea,select,[contenteditable="true"]')&&!focused.closest('#pw-auto-dialog,#pw-sales-sync'));
 }
 function autoHasUnsavedWork(){return localChanged()||autoHasOpenDraft();}
 function autoRevisionNotice(){
@@ -4317,7 +4361,7 @@ function autoRevisionNotice(){
 }
 function autoAcceptLoaded(loaded){
   const editing=maintenance,view={};
-  for(const key of ['page','start','end','month','view','selectedAsins','activeAsin','status','activityFilter','rangePreset','anchor','anchorAuto','pageIndex'])view[key]=structuredClone(state[key]);
+  for(const key of ['page','start','end','month','view','selectedAsins','activeAsin','status','activityFilter','rangePreset','anchor','anchorAuto','pageIndex','salesStore'])view[key]=structuredClone(state[key]);
   clearTimeout(localAutoTimer);
   if(loaded.project)localAccept(loaded.project);
   Object.assign(state,view);
@@ -4593,46 +4637,159 @@ root.addEventListener('click',event=>{
 },true);
 
 
-// Selected-date ASP extension 2026.12.08
-// The selected range contains daily prices, not sales quantities.
-function selectedDateAsp(rows){
-  const daily=new Map(),priority={actual:2,plan:1};
-  for(const row of rows){
-    if(!validDate(row.date))continue;
-    const status=recordStatus(row);if(!priority[status])continue;
-    const key=JSON.stringify([rowAsin(row),String(row.store||'').trim(),row.date]),old=daily.get(key);
-    if(!old||priority[status]>priority[recordStatus(old)]||priority[status]===priority[recordStatus(old)]&&String(row.sourceTime||'')>=String(old.sourceTime||''))daily.set(key,row);
-  }
-  const selected=[...daily.values()].filter(row=>parseMoney(row.price)!==null).sort((a,b)=>a.date.localeCompare(b.date)||String(a.store||'').localeCompare(String(b.store||'')));
-  const cents=selected.reduce((sum,row)=>sum+Math.round(parseMoney(row.price)*100),0),count=selected.length;
-  return {rows:selected,count,actual:selected.filter(row=>recordStatus(row)==='actual').length,planned:selected.filter(row=>recordStatus(row)==='plan').length,sum:cents/100,value:count?cents/count/100:null};
+// Local screenshot thumbnails. Only a clicked thumbnail opens its full image.
+const snapshotThumbs=new Map(),snapshotFull=new Map();
+function snapshotThumbnailHtml(snapshot){
+  return snapshot.hasImage&&/^[a-f0-9]{64}$/.test(snapshot.snapshotId)?`<button class="pw-snapshot-thumb" data-snapshot-id="${snapshot.snapshotId}" aria-label="查看 ${escapeHtml(autoTime(snapshot.sourceTime))} 抓取快照"><img alt="抓取页面缩略图" width="88" height="59" loading="lazy"><span>查看快照</span></button>`:'<small class="pw-snapshot-unavailable">无截图</small>';
 }
-function selectedDateAspHtml(){
-  const result=selectedDateAsp(filteredRows()),range=currentRange();
-  return `<button type="button" class="pw-metric pw-asp-metric" data-asp-open aria-label="查看所选日期ASP的计算依据"><span class="pw-metric-label">ASP · 所选日期均价</span><strong class="pw-metric-value" data-metric-value="asp">${money(result.value)}</strong><span class="pw-metric-foot">${dateText(range.start)}—${dateText(range.end)}<br>${result.count?`${result.actual} 条实际 · ${result.planned} 条计划`:'暂无有效日价'}</span><small class="pw-asp-note">每日价等权平均，非销量加权</small></button>`;
+async function snapshotBlob(id,thumbnail){
+  if(LOCAL_FROZEN||!localConnected)throw Error('请连接保存该快照的电脑数据库。');
+  const response=await fetch('http://127.0.0.1:8770/api/auto/snapshot-image',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({space:'main',id,thumbnail}),signal:AbortSignal.timeout(15000)});
+  if(!response.ok){let result;try{result=await response.json();}catch{}throw Error(result?.message||'快照读取失败，请重试。');}
+  if(!/^image\//.test(response.headers.get('Content-Type')||''))throw Error('快照格式无效。');
+  return URL.createObjectURL(await response.blob());
 }
-const selectedDateAspOriginalMetrics=renderMetrics;
-function renderSelectedDateAsp(){
-  const box=$('pw-metrics'),card=box.querySelector('[data-asp-open]');box.dataset.hasAsp=String(state.page==='schedule');
-  if(state.page==='schedule'){if(card)card.outerHTML=selectedDateAspHtml();else box.insertAdjacentHTML('beforeend',selectedDateAspHtml());}
-  else card?.remove();
-  if(selectedMetric==='asp')renderMetricDetail();
+function snapshotCache(map,id,loader,max){
+  if(!map.has(id)){map.set(id,loader().catch(error=>{map.delete(id);throw error;}));if(map.size>max){const [key,promise]=map.entries().next().value;map.delete(key);promise.then(url=>URL.revokeObjectURL(url)).catch(()=>{});}}
+  return map.get(id);
 }
-renderMetrics=function(...args){
-  const result=selectedDateAspOriginalMetrics(...args);renderSelectedDateAsp();return result;
-};
-const selectedDateAspOriginalRecords=renderRecords;
-renderRecords=function(...args){const result=selectedDateAspOriginalRecords(...args);renderSelectedDateAsp();return result;};
-const selectedDateAspOriginalDetail=renderMetricDetail;
-renderMetricDetail=function(...args){
-  if(selectedMetric!=='asp')return selectedDateAspOriginalDetail(...args);
-  const el=$('pw-metric-detail'),range=currentRange(),result=selectedDateAsp(filteredRows());el.hidden=false;
-  el.innerHTML=`<div class="pw-detail-head"><strong>ASP · 所选日期均价</strong><button type="button" class="pw-quiet-button" data-action="close-detail">收起</button></div><p>${dateText(range.start)}—${dateText(range.end)} · ${escapeHtml(productName(state.activeAsin))}</p><p class="pw-asp-formula">${result.count?`日价相加 ${money(result.sum)} ÷ ${result.count} 条有效日价 = <b>${money(result.value)}</b>`:'当前筛选范围没有有效日价，ASP 留空。'}</p><p class="pw-small">按当前 ASIN、日期、记录范围和活动筛选计算。每个店铺／ASIN／日期取一条日价；实际优先于计划，同类多条取最后抓取记录。缺失日期不补零，待确认和无效价格不计入。此处为日价平均值，不按销量加权。</p>${result.count?`<div class="pw-table-wrap pw-asp-sources"><table><thead><tr><th>日期</th><th>店铺</th><th>活动类型</th><th>记录</th><th>成交价</th></tr></thead><tbody>${result.rows.map(row=>`<tr><td>${dateText(row.date)}</td><td>${escapeHtml(row.store||'—')}</td><td>${escapeHtml(activityLabel(row))}</td><td>${recordStatus(row)==='actual'?'实际':'计划'}</td><td>${money(parseMoney(row.price))}</td></tr>`).join('')}</tbody></table></div>`:''}`;
-};
-root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-asp-open]');if(!button)return;
-  event.preventDefault();event.stopImmediatePropagation();selectedMetric=selectedMetric==='asp'?null:'asp';renderMetricDetail();
+function loadSnapshotThumbnails(host){
+  for(const button of host.querySelectorAll('[data-snapshot-id]'))snapshotCache(snapshotThumbs,button.dataset.snapshotId,()=>snapshotBlob(button.dataset.snapshotId,true),60).then(url=>{if(button.isConnected)button.querySelector('img').src=url;}).catch(error=>{if(button.isConnected){button.querySelector('span').textContent='截图暂不可用';button.title=error.message;}});
+}
+root.addEventListener('click',async event=>{
+  const close=event.target.closest('[data-snapshot-close]');if(close){event.preventDefault();$('pw-snapshot-image-dialog').close();$('pw-snapshot-image-dialog').hidden=true;return;}
+  const button=event.target.closest('[data-snapshot-id]');if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!$('pw-snapshot-image-dialog'))root.insertAdjacentHTML('beforeend','<dialog id="pw-snapshot-image-dialog" class="pw-upgrade-dialog pw-snapshot-image-dialog" hidden aria-label="抓取页面快照"></dialog>');
+  const id=button.dataset.snapshotId;
+  showX('pw-snapshot-image-dialog','<div class="pw-detail-head"><h3>抓取页面快照</h3><button class="pw-quiet-button" data-snapshot-close>关闭</button></div><div class="pw-snapshot-image-body" role="status">正在读取原图…</div>');
+  const dialog=$('pw-snapshot-image-dialog');dialog.dataset.snapshotId=id;
+  try{const url=await snapshotCache(snapshotFull,id,()=>snapshotBlob(id,false),5);if(dialog.open&&dialog.dataset.snapshotId===id)dialog.querySelector('.pw-snapshot-image-body').innerHTML=`<img src="${url}" alt="本次抓取时保存的亚马逊商品页面">`;}
+  catch(error){if(dialog.open&&dialog.dataset.snapshotId===id)dialog.querySelector('.pw-snapshot-image-body').textContent=error.message;}
 },true);
+
+// Daily units and revenue share the marketplace business date. Missing is not zero.
+const PriceSales=(()=>{
+ const number=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
+ function summary(rows){
+  const units=rows.filter(r=>number(r.units)!==null),sales=rows.filter(r=>number(r.sales)!==null),pairs=rows.filter(r=>number(r.units)!==null&&number(r.sales)!==null);
+  const u=units.reduce((n,r)=>n+r.units,0),s=sales.reduce((n,r)=>n+Math.round(r.sales*100),0)/100,pu=pairs.reduce((n,r)=>n+r.units,0),ps=pairs.reduce((n,r)=>n+Math.round(r.sales*100),0)/100;
+  return {units:units.length?u:null,sales:sales.length?s:null,asp:pu>0?ps/pu:null,unitDays:units.length,salesDays:sales.length,pairDays:pairs.length,partial:rows.some(r=>r.isPartial),rows};
+ }
+ function join(row,rows,{asin,site,store}){if(!row)return null;const date=row.businessDate||row.date;return rows.find(s=>s.asin===(row.asin||asin)&&s.site===(row.site||site)&&s.store===(row.store||store)&&s.date===date)||null;}
+ return {summary,join,number};
+})();
+if(typeof module!=='undefined')module.exports=PriceSales;
+
+// Local sales and operating overview, 2026.12.10. Extends the existing workbench.
+function salesProduct(){return state.products?.[state.activeAsin]||{};}
+function salesSite(){return String(salesProduct().site||'US').toUpperCase();}
+function salesStore(){return state.salesStore??String(salesProduct().store||'');}
+function salesToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:salesProduct().timezone||({US:'America/Los_Angeles',CA:'America/Los_Angeles',UK:'Europe/London'}[salesSite()]||'Europe/Berlin'),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function salesMoney(n){return n===null||n===undefined?'—':feeMoney(n,salesSite());}
+function salesAll(){return Array.isArray(state.salesDaily)?state.salesDaily:[];}
+function salesForPrice(row){if(recordStatus(row)!=='actual')return null;return PriceSales.join(row,salesAll(),{asin:state.activeAsin,site:salesSite(),store:salesStore()});}
+function salesPriceForDay(day){return focusRows().filter(r=>recordStatus(r)==='actual'&&(r.businessDate||r.date)===day&&String(r.store||salesStore())===salesStore()).sort((a,b)=>String(b.sourceTime||'').localeCompare(String(a.sourceTime||'')))[0]||null;}
+function salesSelected(){const range=currentRange();if(state.page!=='overview'&&state.status==='plan')return [];return salesAll().filter(r=>r.asin===state.activeAsin&&r.site===salesSite()&&r.store===salesStore()&&r.date>=range.start&&r.date<=range.end&&(state.activityFilter==='all'||activityLabel(salesPriceForDay(r.date)||{})===state.activityFilter)).sort((a,b)=>a.date.localeCompare(b.date));}
+function salesSummary(){return PriceSales.summary(salesSelected());}
+const salesOldContentFingerprint=contentFingerprint,salesOldBusinessFingerprint=businessFingerprint;
+contentFingerprint=function(s){return JSON.stringify([salesOldContentFingerprint(s),s.salesDaily||[]]);};
+businessFingerprint=function(s){return JSON.stringify([salesOldBusinessFingerprint(s),s.salesDaily||[]]);};
+const salesOldFilteredRows=filteredRows;
+filteredRows=function(){return salesOldFilteredRows().filter(r=>String(r.store||state.products?.[rowAsin(r)]?.store||'')===salesStore());};
+function salesRowLine(row){const s=salesForPrice(row);return !s?'销量待同步':`销量 ${s.units??'—'} · 销售额 ${salesMoney(s.sales)} · ASP ${salesMoney(s.units>0&&s.sales!==null?s.sales/s.units:null)}${s.isPartial?' · 当日累计':''}${s.date!==row.date?' · 销量日期 '+s.date:''}`;}
+function salesMetricHtml(){const s=salesSummary();return `<button class="pw-metric pw-asp-metric" data-sales-detail><span class="pw-metric-label">ASP · 实际销量加权</span><strong class="pw-metric-value" data-metric-value="asp">${salesMoney(s.asp)}</strong><span class="pw-metric-foot">销售额 ÷ 销量 · ${s.pairDays} 个对应日期</span><small class="pw-asp-note">${s.partial?'含当日累计数据':'仅实际数据；计划不计入'}</small></button>`;}
+const salesOldMetrics=renderMetrics;
+renderMetrics=function(...args){const result=salesOldMetrics(...args);$('pw-metrics').dataset.hasAsp=String(state.page==='schedule');if(state.page==='schedule')$('pw-metrics').insertAdjacentHTML('beforeend',salesMetricHtml());return result;};
+function salesTableHtml(rows,{compact=false}={}){
+ return `<div class="pw-table-wrap pw-sales-table"><table><thead><tr><th>业务日期</th><th>活动</th><th>成交/估算价</th><th>销量</th><th>销售额</th><th>ASP</th>${compact?'':'<th>数据来源 / 更新</th>'}<th></th></tr></thead><tbody>${rows.map(s=>{const p=salesPriceForDay(s.date);return `<tr><td>${s.date}${s.isPartial?'<small>当日累计</small>':''}</td><td>${p?escapeHtml(activityLabel(p)):'价格待同步'}</td><td>${p?salesMoney(parseMoney(p.price)):'—'}</td><td><b>${s.units??'—'}</b></td><td>${salesMoney(s.sales)}</td><td><b>${salesMoney(s.units>0&&s.sales!==null?s.sales/s.units:null)}</b></td>${compact?'':`<td>${escapeHtml(s.source||'领星')}<small>${escapeHtml(autoTime(s.sourceTime))}</small></td>`}<td>${p?`<button class="pw-quiet-button" data-sales-record="${escapeHtml(p.id)}">查看</button>`:''}</td></tr>`;}).join('')||'<tr><td colspan="8">暂无匹配的实际销量，请连接领星同步。</td></tr>'}</tbody></table></div>`;
+}
+function openSalesDetails(){const range=currentRange(),s=salesSummary();showX('pw-sales-detail',`<div class="pw-detail-head"><h2>销量与 ASP 依据</h2><button class="pw-quiet-button" data-sales-close>关闭</button></div><p>${escapeHtml(salesStore()||'未设置店铺')} · ${state.activeAsin} · ${range.start}—${range.end}</p><div class="pw-sales-formula"><b>${salesMoney(s.asp)}</b> = 对应日期销售额 ÷ 对应日期销量</div><p class="pw-small">${s.pairDays} 天同时有销量、销售额。销量为商品件数；缺失不补零。按站点业务日期匹配，未结束日期显示累计值。</p>${salesTableHtml([...s.rows].reverse())}`);}
+function salesRenderRecords(){
+ const table=$('pw-records').querySelector('table');if(table&&!table.querySelector('[data-sales-column]')){
+  const head=table.querySelector('thead tr');if(head)head.insertAdjacentHTML('beforeend','<th data-sales-column>销量</th><th>销售额</th><th>ASP</th>');
+  for(const tr of table.querySelectorAll('tbody tr[data-record]')){const r=allRows().find(r=>r.id===tr.dataset.record);if(!r)continue;const s=salesForPrice(r);tr.insertAdjacentHTML('beforeend',`<td class="pw-sales-cell" title="${escapeHtml(salesRowLine(r))}"><b>${s?.units??'—'}</b>${s?.isPartial?'<small>累计</small>':''}${s&&s.date!==r.date?`<small>${s.date}</small>`:''}</td><td>${salesMoney(s?.sales)}</td><td><b>${salesMoney(s?.units>0&&s?.sales!==null?s.sales/s.units:null)}</b></td>`);}
+ }
+ for(const b of $('pw-records').querySelectorAll('.pw-calendar-day')){const r=allRows().find(r=>r.id===b.dataset.edit);if(!r||b.querySelector('.pw-calendar-sales'))continue;b.insertAdjacentHTML('beforeend',`<small class="pw-calendar-sales">${escapeHtml(salesRowLine(r))}</small>`);}
+ const card=$('pw-metrics').querySelector('[data-sales-detail]');if(card)card.outerHTML=salesMetricHtml();
+}
+const salesOldRecords=renderRecords;renderRecords=function(...args){const result=salesOldRecords(...args);salesRenderRecords();return result;};
+const salesOldEditor=openEditor;openEditor=function(id,...args){const result=salesOldEditor(id,...args),row=allRows().find(r=>r.id===id);if(row){$('pw-editor').querySelector('.pw-sales-record')?.remove();$('pw-editor').querySelector('.pw-detail-head')?.insertAdjacentHTML('afterend',`<div class="pw-sales-record"><b>实际销售</b><span>${escapeHtml(salesRowLine(row))}</span></div>`);}return result;};
+const salesOldTooltip=showPriceChartTooltip;showPriceChartTooltip=function(point){const result=salesOldTooltip(point),t=$('pw-chart-tooltip');if(t){t.querySelector('.pw-sales-tooltip')?.remove();t.insertAdjacentHTML('beforeend',`<p class="pw-sales-tooltip">${escapeHtml(salesRowLine(point.row))}</p>`);}return result;};
+// Use verified activity sales as a fee input. Coupon redemption revenue remains a separate estimate.
+const salesOldFeeForRecord=feeForRecord;feeForRecord=function(group){const ctx=salesOldFeeForRecord(group);ctx.salesRows=group.rows||[];return ctx;};
+const salesOldFeeValues=feeValues;feeValues=function(ctx){const base=salesOldFeeValues(ctx);if(!ctx.record||ctx.type==='coupon'||!ctx.salesRows?.length)return base;const rows=ctx.salesRows.filter(r=>recordStatus(r)==='actual');if(rows.length!==ctx.salesRows.length)return base;const matches=rows.map(salesForPrice),unique=new Map(matches.filter(Boolean).map(s=>[s.date,s]));if(matches.some(s=>!s||s.units===null||s.sales===null))return base;const s=PriceSales.summary([...unique.values()]),input={...base.input,mode:'sales',sales:s.sales,quantity:s.units};return {...base,input,fromSales:true,result:calculateActivityFee(base.rule,input)};};
+const salesOldFeeResult=feeResultHtml;feeResultHtml=function(ctx){const html=salesOldFeeResult(ctx),v=feeValues(ctx);return html+(ctx.type==='coupon'?'<p class="pw-fee-note pw-sales-fee-note"><b>预估</b> · 领星未提供用券销量；用券销售额仍按原有输入估算。</p>':v.fromSales?'<p class="pw-fee-note">销售额、销量已取自对应实际活动日期的领星记录；费用仍为规则测算。</p>':'');};
+function salesFilters(){
+ const host=root.querySelector('.pw-global-filters');if(!host)return;
+ if(!$('pw-sales-store'))host.insertAdjacentHTML('afterbegin','<label class="pw-sales-selection">店铺<select id="pw-sales-store" aria-label="选择店铺"></select></label><label class="pw-sales-selection pw-sales-asin-label">ASIN / 型号<input id="pw-sales-asin-search" list="pw-sales-asin-options" placeholder="输入 ASIN 或型号" autocomplete="off"><datalist id="pw-sales-asin-options"></datalist></label>');
+ const products=Object.entries(state.products||{}).filter(([,p])=>!p.archived),stores=[...new Set(products.map(([,p])=>String(p.store||'')))];
+ if(!stores.includes(salesStore()))state.salesStore=String(salesProduct().store||stores[0]||'');
+ $('pw-sales-store').innerHTML=stores.map(s=>option(s,s||'未填店铺',salesStore())).join('');
+ const available=products.filter(([,p])=>String(p.store||'')===salesStore());
+ $('pw-sales-asin-options').innerHTML=available.map(([asin,p])=>`<option value="${asin}">${escapeHtml(p.name||'')} · ${escapeHtml(p.site||'')}</option>`).join('');
+ if(document.activeElement!==$('pw-sales-asin-search'))$('pw-sales-asin-search').value=state.activeAsin;
+ const old=$('pw-active-asin');if(old)old.closest('label').hidden=true;
+ $('pw-analysis-context').hidden=true;host.hidden=false;root.dataset.salesFilters=['overview','schedule'].includes(state.page)?'full':'product';
+ $('pw-status').closest('label').hidden=state.page==='overview';
+ const select=$('pw-month');for(const [key,label] of [['quick-today','今日'],['quick-yesterday','昨日']])if(![...select.options].some(o=>o.value===key))select.insertAdjacentHTML('afterbegin',option(key,label,state.rangePreset));if(state.rangePreset)select.value=state.rangePreset;
+ if(state.rangePreset?.startsWith('quick-'))$('pw-range').hidden=true;
+}
+const salesOldRange=chooseRange;chooseRange=function(key){
+ if(!['quick-today','quick-yesterday','quick-this','quick-last','quick-30','quick-90'].includes(key))return salesOldRange(key);
+ const today=salesToday(),first=today.slice(0,7)+'-01';state.rangePreset=key;state.anchorAuto=true;state.month='custom';
+ if(key==='quick-today'||key==='quick-yesterday'){state.start=state.end=addDays(today,key==='quick-yesterday'?-1:0);}
+ else if(key==='quick-this'){state.month=today.slice(0,7);}
+ else if(key==='quick-last'){state.month=addDays(first,-1).slice(0,7);}
+ else{state.start=addDays(today,1-Number(key.slice(6)));state.end=today;}
+ state.pageIndex=0;renderAll();persist();
+};
+function operatingAlerts(){
+ const alerts=[],today=salesToday(),range=currentRange(),s=salesSummary(),prices=focusRows().filter(r=>recordStatus(r)==='actual'),latest=prices.filter(r=>(r.businessDate||r.date)<=today).sort((a,b)=>(b.businessDate||b.date).localeCompare(a.businessDate||a.date))[0];
+ const covered=s.rows.filter(r=>r.units!==null&&r.sales!==null).length,until=range.end<today?range.end:today,expected=range.start<=until?Math.min(366,daysBetween(range.start,until)+1):0;
+ if(expected>covered)alerts.push({title:'销量缺 '+(expected-covered)+' 天',text:'查看所选日期 / 同步领星',to:'sales'});
+ if(!latest||(latest.businessDate||latest.date)<today)alerts.push({title:'今日价格待更新',text:latest?'最近 '+(latest.businessDate||latest.date):'尚无实际价格',to:'price'});
+ const mismatch=prices.filter(r=>r.planMismatch);if(mismatch.length)alerts.push({title:mismatch.length+' 天价格偏离计划',text:'核对抓取价与原计划',to:'mismatch',id:mismatch.at(-1).id});
+ const review=prices.filter(r=>r.activityNeedsReview||r.needsReview);if(review.length)alerts.push({title:review.length+' 天活动待确认',text:'检查优惠条件与活动标签',to:'review',id:review.at(-1).id});
+ const ref=getReferenceDetection(focusRows(),{anchor:today,listPrice:state.listPrice,today,includePlans:false});if(ref.matches.length<9)alerts.push({title:'参考价 '+ref.matches.length+' / 9 天',text:'近90天有效记录不足',to:'reference'});
+ const next=focusRows().filter(r=>recordStatus(r)==='plan'&&r.date>=today&&r.date<=addDays(today,7)&&activityLabel(r)!=='平销').sort((a,b)=>a.date.localeCompare(b.date))[0];if(next)alerts.push({title:next.date+' '+activityLabel(next),text:'未来7天计划，请核对提报',to:'planner'});
+ const task=autoStatus?.tasks?.find(t=>t.asin===state.activeAsin),failed=task?.lastStatus==='failed'?task.lastMessage:task?.salesLastStatus==='failed'?task.salesLastMessage:null;if(failed)alerts.push({title:'采集任务需处理',text:String(failed).slice(0,65),to:'sync'});const latestSale=salesAll().filter(r=>r.asin===state.activeAsin&&r.store===salesStore()).sort((a,b)=>b.sourceTime.localeCompare(a.sourceTime))[0];if(latestSale&&Date.now()-Date.parse(latestSale.sourceTime)>26*3600000)alerts.push({title:'销量待更新',text:'最近同步 '+autoTime(latestSale.sourceTime),to:'sales'});
+ return alerts;
+}
+function renderSalesOverview(){
+ const el=$('pw-overview');if(!el)return;el.hidden=state.page!=='overview';if(el.hidden)return;
+ const s=salesSummary(),range=currentRange(),actual=focusRows().filter(r=>recordStatus(r)==='actual').sort((a,b)=>String(b.sourceTime||b.date).localeCompare(String(a.sourceTime||a.date))),last=actual[0],latest=salesAll().filter(r=>r.asin===state.activeAsin&&r.store===salesStore()).sort((a,b)=>b.sourceTime.localeCompare(a.sourceTime))[0];
+ const cards=[['销量',s.units===null?'—':s.units+' 件',s.unitDays+' 天有记录'],['销售额',salesMoney(s.sales),s.salesDays+' 天有记录'],['ASP',salesMoney(s.asp),'销售额 ÷ 销量'],['最新成交/估算价',last?salesMoney(parseMoney(last.price)):'—',last?activityLabel(last)+' · '+last.date:'价格待同步']];
+ el.innerHTML=`<div class="pw-sales-overview-head"><p>${escapeHtml(salesStore()||'未设置店铺')} · ${state.activeAsin} · ${range.start}—${range.end}</p><button class="pw-button" data-sales-sync-dialog ${LOCAL_FROZEN?'hidden':''}>销量同步</button></div><div class="pw-sales-kpis">${cards.map(([l,v,f])=>`<div><span>${l}</span><strong>${escapeHtml(String(v))}</strong><small>${escapeHtml(f)}</small></div>`).join('')}</div><div class="pw-sales-freshness">${latest?'领星更新 '+escapeHtml(autoTime(latest.sourceTime)):'尚未同步领星'}${s.partial?' · 含当日累计值':''} · 业务日期按 ${escapeHtml(salesProduct().timezone||salesSite())}</div><section class="pw-sales-alert-panel"><h3>待处理提醒</h3><div class="pw-sales-alerts">${operatingAlerts().map(a=>`<button data-sales-go="${a.to}" ${a.id?`data-id="${escapeHtml(a.id)}"`:''}><b>${escapeHtml(a.title)}</b><span>${escapeHtml(a.text)} →</span></button>`).join('')||'<span class="pw-good">当前未发现待处理项</span>'}</div></section><section><div class="pw-detail-head"><h3>每日销售与价格</h3><button class="pw-quiet-button" data-sales-detail>查看全部 / ASP 依据</button></div>${salesTableHtml([...s.rows].reverse().slice(0,10),{compact:true})}</section>`;
+}
+function salesSyncContent(){const tasks=autoStatus?.tasks||[];return `<div class="pw-detail-head"><h2>领星销量同步</h2><button class="pw-quiet-button" data-sales-close>关闭</button></div><p class="pw-small">沿用中台的浏览器登录。首次导入近90天；之后每天 02:00 / 08:00 / 20:00 随价格任务更新。</p><p class="pw-small">${escapeHtml(autoStatus?.salesLoginStatus?.message||'首次使用请检查登录')} · 销量为件数，销售额保留店铺币种。</p><div class="pw-sales-sync-list">${tasks.map(t=>`<div><span><b>${escapeHtml(state.products?.[t.asin]?.store||'未填店铺')} · ${t.asin}</b><small>${escapeHtml(t.salesLastMessage||'尚未同步销量')}${t.salesLastRunAt?' · '+escapeHtml(autoTime(t.salesLastRunAt)):''}</small></span><div><button class="pw-button" data-sales-job="sales-login" data-id="${t.id}" ${maintenance?'':'disabled'}>检查登录</button><button class="pw-button pw-primary" data-sales-job="sales-sync" data-id="${t.id}" data-initial="${!t.salesInitialImported}" ${maintenance&&t.enabled?'':'disabled'}>${t.salesInitialImported?'更新销量':'导入近90天'}</button><label><input type="checkbox" data-sales-enabled="${t.id}" ${t.salesEnabled?'checked':''} ${maintenance?'':'disabled'}>每日自动</label></div></div>`).join('')||'<p>请先在自动抓价中为 ASIN 添加任务。</p>'}</div><p id="pw-sales-sync-error" class="pw-warn" role="status"></p><div id="pw-sales-sync-progress"></div>${maintenance?'':'<p class="pw-small">开始编辑后可连接领星或修改任务。</p>'}`;}
+let salesSyncTimer;
+async function openSalesSync(){if(LOCAL_FROZEN)return;autoStatus=await autoRequest('status');if(!autoStatus.features?.includes('daily-sales')){showX('pw-sales-sync','<div class="pw-detail-head"><h2>请先更新自动版组件</h2><button class="pw-quiet-button" data-sales-close>关闭</button></div><p>下载并运行一次最新版 Start.exe，现有数据库和登录会保留。</p><a class="pw-button pw-primary" href="https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/latest/download/Start.exe">下载最新版组件</a>');return;}showX('pw-sales-sync',salesSyncContent());salesSyncProgress();clearInterval(salesSyncTimer);salesSyncTimer=setInterval(async()=>{if(!$('pw-sales-sync')?.open){clearInterval(salesSyncTimer);return;}try{await autoRefreshStatus();salesSyncProgress();}catch(e){$('pw-sales-sync-error').textContent=e.message;}},2500);}
+function salesSyncProgress(){const el=$('pw-sales-sync-progress');if(!el)return;el.innerHTML=(autoStatus?.jobs||[]).filter(j=>j.kind.startsWith('sales-')).slice(0,4).map(j=>`<div class="pw-auto-job"><div><b>${escapeHtml(j.target.asin)}</b><small>${escapeHtml(j.stage)}</small>${['queued','running'].includes(j.status)?`<progress max="100" value="${j.progress}"></progress>`:''}</div><span>${j.status==='success'?'已保存':j.status==='failed'?'未完成':''}</span></div>`).join('');}
+const salesOldAutoTasks=autoTaskList;autoTaskList=function(...args){const r=salesOldAutoTasks(...args),el=$('pw-auto-tasks');if(el&&!el.querySelector('[data-sales-sync-dialog]'))el.insertAdjacentHTML('beforeend','<button class="pw-button pw-sales-auto-entry" data-sales-sync-dialog>领星销量同步</button>');return r;};
+const salesOldCommon=renderCommon;renderCommon=function(...args){const r=salesOldCommon(...args);if(state.page==='overview'){$('pw-page-title').textContent='数据总览';$('pw-page-subtitle').textContent='';root.querySelector('.pw-anchor').hidden=true;}if($('pw-overview'))$('pw-overview').hidden=state.page!=='overview';return r;};
+const salesOldRenderAll=renderAll;renderAll=function(...args){const r=salesOldRenderAll(...args);salesFilters();renderSalesOverview();return r;};
+let salesInitialLoaded=false;const salesOldAccept=localAccept;localAccept=function(...args){const result=salesOldAccept(...args);if(!salesInitialLoaded){salesInitialLoaded=true;state.page='overview';state.salesStore=String(salesProduct().store||'');state.month='custom';state.rangePreset='quick-today';state.start=state.end=salesToday();}return result;};
+root.querySelector('.pw-nav').insertAdjacentHTML('afterbegin','<button class="pw-nav-button" data-page="overview">数据总览</button>');
+$('pw-schedule').insertAdjacentHTML('beforebegin','<section id="pw-overview" aria-label="数据总览"></section>');
+root.insertAdjacentHTML('beforeend','<dialog id="pw-sales-detail" class="pw-upgrade-dialog" hidden></dialog><dialog id="pw-sales-sync" class="pw-upgrade-dialog" hidden></dialog>');
+root.addEventListener('click',async event=>{const b=event.target.closest('[data-sales-detail],[data-sales-close],[data-sales-record],[data-sales-go],[data-sales-sync-dialog],[data-sales-job]');if(!b)return;event.preventDefault();try{
+ if(b.hasAttribute('data-sales-close')){const d=b.closest('dialog');closeX(d.id);return;}
+ if(b.hasAttribute('data-sales-detail')){openSalesDetails();return;}
+ if(b.hasAttribute('data-sales-sync-dialog')){await openSalesSync();return;}
+ if(b.dataset.salesJob){await autoSaveBeforeRun();await autoRequest(b.dataset.salesJob,{id:b.dataset.id,initial:b.dataset.initial==='true'});await autoRefreshStatus();salesSyncProgress();return;}
+ if(b.dataset.salesRecord){openEditor(b.dataset.salesRecord);return;}
+ const to=b.dataset.salesGo;if(to==='sales'||to==='sync'){await openSalesSync();return;}
+ state.page=to==='reference'?'reference':to==='planner'?'planner':'schedule';state.scheduleTab='records';state.status='all';state.activityFilter='all';renderAll();
+ if(b.dataset.id){const r=allRows().find(r=>r.id===b.dataset.id);if(r){state.month='custom';state.rangePreset=null;state.start=state.end=r.date;renderAll();openEditor(r.id);}}
+ else{const target=state.page==='reference'?$('pw-reference'):state.page==='planner'?$('pw-planner'):$('pw-records');target.scrollIntoView({behavior:'smooth',block:'start'});target.classList.add('pw-sales-highlight');setTimeout(()=>target.classList.remove('pw-sales-highlight'),2200);}
+ }catch(e){const err=$('pw-sales-sync-error');if(err)err.textContent=e.message;else alertMessage(e.message);}},true);
+root.addEventListener('change',async event=>{const el=event.target;try{
+ if(el.id==='pw-sales-store'){state.salesStore=el.value;const first=Object.entries(state.products).find(([,p])=>!p.archived&&String(p.store||'')===el.value);if(first)selectPortfolio(first[0],[first[0]]);renderAll();}
+ if(el.id==='pw-sales-asin-search'){const value=el.value.trim(),hits=Object.entries(state.products).filter(([asin,p])=>!p.archived&&String(p.store||'')===salesStore()&&(asin===value.toUpperCase()||String(p.name||'').toLowerCase()===value.toLowerCase()));if(hits.length===1){selectPortfolio(hits[0][0],[hits[0][0]]);renderAll();}else{el.value=state.activeAsin;alertMessage('请在当前店铺的选项中选择一个 ASIN。');}}
+ if(el.dataset.salesEnabled){await autoSaveBeforeRun();await autoRequest('sales-enable',{id:el.dataset.salesEnabled,enabled:el.checked});await autoRefreshStatus();}
+ }catch(e){alertMessage(e.message);}},true);
+state.salesDaily||=[];state.salesStore=String(salesProduct().store||'');state.page='overview';state.month='custom';state.rangePreset='quick-today';state.start=state.end=salesToday();
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}

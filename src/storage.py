@@ -23,6 +23,9 @@ def validate_project(project):
     if not isinstance(state,dict) or state.get('version')!=1:raise ValueError('数据版本不正确。')
     if not isinstance(state.get('added',[]),list) or not isinstance(state.get('patches',{}),dict):raise ValueError('数据结构不正确。')
     if not isinstance(project.get('proposals',[]),list):raise ValueError('活动方案格式不正确。')
+    if 'salesDaily' in state:
+        from sales import validate_sales
+        validate_sales(state['salesDaily'])
     if len(json.dumps(project,ensure_ascii=False).encode('utf-8'))>MAX_BYTES:raise ValueError('项目超过10MB。')
     def visit(value):
         if isinstance(value,dict):
