@@ -206,6 +206,13 @@ def merge_prices(project, prices, capture=False):
                 incoming["type"] = before["type"]
                 incoming["event"] = before.get("event", before["type"])
                 incoming["activityNeedsReview"] = True
+            # Keep an explicit major-event tag when the storefront confirms its
+            # matching base activity; don't relabel a new LD as an old BD.
+            previous_type = str(before.get("type") or "")
+            detected_type = str(incoming.get("type") or "")
+            if re.search(r"黑五|会员日|秋促", previous_type) and detected_type in ("BD", "LD", "PED") and previous_type.upper().endswith(detected_type):
+                incoming["type"] = previous_type
+                incoming["event"] = previous_type
             planned = before if not actual(before) else before.get('plannedBefore')
             if planned:
                 incoming["plannedBefore"] = planned
@@ -402,6 +409,11 @@ class Automation:
                       "downloadDir": self.config().get("downloadDir") or str(default_downloads(self.config())),
                       "output": str(folder / "result.json"),
                       "ranges": split_ranges(now().astimezone(BEIJING).date().isoformat())}
+            workspace = self.db.load()["project"]["state"]
+            settings = workspace.get("productSettings", {}).get(target["asin"], {})
+            config["referenceListPrice"] = settings.get("listPrice")
+            if config["referenceListPrice"] is None and workspace.get("activeAsin") == target["asin"]:
+                config["referenceListPrice"] = workspace.get("listPrice")
             front_returned = False
             try:
                 result = self.run_worker(config, folder, job_id)

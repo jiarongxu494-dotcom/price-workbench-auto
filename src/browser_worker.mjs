@@ -22,6 +22,74 @@ export function couponValue(text,offer){
   if(discount<=0||discount>=offer)return{price:offer,status:'unconfirmed',raw};
   return{price:Math.round((offer-discount)*100)/100,status:'public_coupon',raw};
 }
+// Read only rendered offer information. textContent on coupon containers includes
+// scripts/styles and hidden success messages, which can invalidate a public coupon.
+export function readOfferDom(){
+  const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
+  const rendered=e=>(typeof e.innerText==='string'?e.innerText:'').replace(/\s+/g,' ').trim();
+  const texts=selectors=>[...new Set(selectors.flatMap(s=>[...document.querySelectorAll(s)].filter(visible).map(rendered)).filter(Boolean))];
+  const text=selectors=>texts(selectors)[0]||'';
+  const price=selectors=>{for(const selector of selectors)for(const e of document.querySelectorAll(selector))if(visible(e)){const value=(e.textContent||'').replace(/\s+/g,' ').trim();if(value)return value;}return '';};
+  const attr=(s,k)=>document.querySelector(s)?.getAttribute(k)||'';
+  const couponParts=texts(['#couponFeature','#coupon_feature_div','#couponBadgeRegularVpc','#couponText','#couponLabelText','[id^="couponText"]','[id^="couponLabelText"]']).filter(t=>/coupon|优惠券/i.test(t));
+  const promoParts=texts(['#promoPriceBlockMessage_feature_div','#promotions_feature_div','#redeemPromotion_feature_div','#apex_desktop [id*="promoMessage"]']);
+  const labelledCoupons=promoParts.filter(t=>/coupon|优惠券/i.test(t));
+  const badgeParts=texts(['#dealBadge_feature_div','#dealBadgeSupportingText','#apex_desktop .dealBadge','#corePriceDisplay_desktop_feature_div .dealBadge']);
+  const primeSelectors=['#primeExclusivePricing_feature_div','#primePrice_feature_div','#primeExclusivePrice','#priceToPayPrime_feature_div','#apex_desktop .primeExclusivePrice'];
+  const priceRoots=[...new Set([...primeSelectors,'#corePrice_feature_div','#corePriceDisplay_desktop_feature_div','#corePrice_desktop'].flatMap(s=>[...document.querySelectorAll(s)]))].filter(visible);
+  const primeIcon=priceRoots.some(root=>[...root.querySelectorAll('.a-icon-prime,img[alt*="Prime"],img[alt*="prime"],[aria-label*="Prime"],[aria-label*="prime"]')].some(visible));
+  return {actualAsin:attr('input#ASIN','value')||location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1],
+    offer:price(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_desktop .a-price:not(.a-text-price) .a-offscreen','#apex_desktop .a-price:not(.a-text-price) .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
+    strike:price(['#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen','#corePrice_feature_div .a-text-price .a-offscreen','#corePrice_desktop .a-text-price .a-offscreen','#apex_desktop .basisPrice .a-offscreen']),
+    couponText:[...new Set([...couponParts,...labelledCoupons])].join(' '),
+    codeText:promoParts.filter(t=>/save|code|checkout|促销码|优惠码/i.test(t)&&!/coupon/i.test(t)).join(' '),
+    badge:badgeParts.join(' '),
+    countdownText:texts(['#dealExpiryTime','#dealCountdownTimer','#dealTimer','#lightningDealCountdown','[id*="dealCountdown"]','#lightningDeal_feature_div']).join(' '),
+    primeText:texts([...primeSelectors,'#corePrice_feature_div [id*="primeExclusive"]','#corePriceDisplay_desktop_feature_div [id*="primeExclusive"]']).join(' '),primeIcon,
+    primeOffer:price(primeSelectors.map(s=>s+' .a-price .a-offscreen')),
+    delivery:text(['#glow-ingress-line2']),title:text(['#productTitle']),
+    ranksText:[...document.querySelectorAll('#detailBulletsWrapper_feature_div li,#productDetails_detailBullets_sections1 tr,#productDetails_techSpec_section_2 tr')].filter(e=>/Best Sellers Rank/i.test(e.innerText||'')).map(rendered).join('\n'),
+    merchant:text(['#sellerProfileTriggerId','#merchant-info']),url:location.href};
+}
+export function resolvePromotion(raw,{referenceListPrice=null}={}){
+  const strike=dollars(raw.strike),badge=String(raw.badge||''),prime=String(raw.primeText||''),codeText=String(raw.codeText||'').trim();
+  const countdown=String(raw.countdownText||'');
+  const isLd=/lightning|闪电|秒杀/i.test(badge)||(/\d+\s*:\s*\d+|ends?\s+in|剩余|倒计时/i.test(countdown));
+  const isPed=raw.primeIcon===true||/prime|会员专享|会员独享/i.test(prime)||/prime.*exclusive|exclusive.*prime|prime deal|with prime/i.test(badge);
+  const primeOffer=dollars(raw.primeOffer),offer=isPed&&primeOffer>0?primeOffer:dollars(raw.offer);
+  if(!(offer>0))throw Error('未找到可确认的推荐报价，本次未用空值覆盖。');
+  const coupon=couponValue(raw.couponText,offer);
+  const isDeal=/\bdeal\b|特价|限时优惠/i.test(badge);
+  const hasCoupon=!!String(raw.couponText||'').trim();
+  const hasCode=/\bsave\b|\bcode\b|checkout|促销码|优惠码/i.test(codeText);
+  const code=hasCode?couponValue(codeText,offer):{price:offer,status:'none',raw:''};
+  const primary=isLd?'LD':isPed?'PED':isDeal?'BD':null;
+  const detectedActivities=[...(primary?[primary]:[]),...(hasCoupon?['COUPON']:[]),...(hasCode?['CODE']:[])];
+  const warnings=[];let price=offer,type=primary||'平销',priceBasis='页面推荐报价（未确认实际订单成交）';
+  if(hasCoupon){
+    if(coupon.status==='public_coupon'){price=coupon.price;priceBasis=`推荐报价 ${offer.toFixed(2)} − Coupon ${(offer-price).toFixed(2)}（估算到手价）`;}
+    else warnings.push('Coupon有门槛或金额不明确，未直接扣减，请核对优惠条件');
+    if(!primary)type='COUPON';
+  }
+  if(hasCode){
+    if(!hasCoupon&&code.status==='public_coupon'){price=code.price;priceBasis=`推荐报价 ${offer.toFixed(2)} − CODE ${(offer-price).toFixed(2)}（结账优惠估算）`;}
+    else if(!hasCoupon)warnings.push('CODE存在件数、商品范围或其他条件，未按单件直接扣减');
+    else warnings.push('同时发现Coupon与CODE，叠加条件待核对，未重复扣减');
+    if(!primary&&!hasCoupon)type='CODE';
+  }
+  if(isPed){priceBasis+=(priceBasis.includes('Prime')?'':'；Prime会员专享条件');}
+  if(!detectedActivities.length&&strike>offer)type='直降';
+  const reference=Number(referenceListPrice),matches=Number.isFinite(reference)&&reference>0&&Math.abs(offer-reference)<0.005;
+  if(!primary&&matches){
+    if(hasCoupon)type='刷参考价 · 挂 Coupon';
+    else if(hasCode)type='刷参考价 · 挂 CODE';
+    else type='刷参考价';
+  }
+  return {list:strike>0?strike:offer,offerPrice:offer,price,eventPrice:detectedActivities.length?price:null,
+    type,event:type==='平销'?'':type,coupon,code,detectedActivities,
+    activityEvidence:{badge,couponText:String(raw.couponText||''),codeText,countdownText:countdown,primeText:prime,primeIcon:raw.primeIcon===true,referenceListPrice:reference>0?reference:null},
+    activityWarnings:warnings,priceBasis,needsReview:warnings.length>0,activityNeedsReview:warnings.length>0,captureRuleVersion:'2026.12.10-r1'};
+}
 export function verification(url,text){return /\/ap\/(signin|register)|\/signin/i.test(url)?'页面需要登录':/validatecaptcha|\/checkpoint\//i.test(url)||/enter the characters|type the characters|not a robot|robot check|check the box to continue|I am human/i.test(text)?'页面需要人工验证':null;}
 
 async function login(context,page,erpUrl){
@@ -164,32 +232,21 @@ async function capturePrice(context,config){
   await enterStore(page);
   body=await page.locator('body').innerText({timeout:10000});problem=verification(page.url(),body.slice(0,15000));if(problem)throw Error(problem+'；本次未覆盖价格。');
   await page.locator('#productTitle').filter({visible:true}).first().waitFor({state:'visible',timeout:20000});report('读取推荐报价、活动和排名',65);
-  const raw=await page.evaluate(()=>{
-    const visible=node=>!!node&&node.getClientRects().length>0;
-    const text=selectors=>{for(const selector of selectors)for(const e of document.querySelectorAll(selector))if(visible(e)){const s=e.textContent?.replace(/\s+/g,' ').trim();if(s)return s;}return '';};
-    const attr=(s,k)=>document.querySelector(s)?.getAttribute(k)||'';
-    return{actualAsin:attr('input#ASIN','value')||location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1],
-      offer:text(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_desktop .a-price:not(.a-text-price) .a-offscreen','#apex_desktop .a-price:not(.a-text-price) .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
-      strike:text(['#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen','#corePrice_feature_div .a-text-price .a-offscreen']),
-      couponText:['#couponFeature','#couponBadgeRegularVpc','#couponText','#couponLabelText','#promoPriceBlockMessage_feature_div'].map(s=>text([s])).filter(Boolean).join(' '),
-      badge:text(['#dealBadge_feature_div','#dealBadgeSupportingText','#apex_desktop .dealBadge']),
-      delivery:text(['#glow-ingress-line2']),title:text(['#productTitle']),
-      ranksText:[...document.querySelectorAll('#detailBulletsWrapper_feature_div li,#productDetails_detailBullets_sections1 tr,#productDetails_techSpec_section_2 tr')].filter(e=>/Best Sellers Rank/i.test(e.textContent||'')).map(e=>e.innerText||e.textContent).join('\n'),
-      merchant:text(['#sellerProfileTriggerId','#merchant-info']),url:location.href};
-  });
+  let raw=await page.evaluate(readOfferDom);
+  // Offer widgets hydrate after the title; allow a short, bounded settling period.
+  let previous='';for(let attempt=0;attempt<4;attempt++){
+    const signature=JSON.stringify([raw.offer,raw.primeOffer,raw.primeIcon,raw.couponText,raw.codeText,raw.badge,raw.primeText,raw.countdownText]);
+    if(attempt>0&&signature===previous)break;
+    previous=signature;await page.waitForTimeout(700);raw=await page.evaluate(readOfferDom);
+  }
   if(raw.actualAsin!==config.asin)throw Error('页面 ASIN 与任务不一致，未采用价格。');
   if(!raw.delivery.includes(config.postalCode))throw Error('美国收货地区未确认，未采用价格。');
   const offer=dollars(raw.offer);if(!(offer>0)){await writeFile(join(dirname(config.output),'price-evidence.json'),JSON.stringify(raw,null,2),'utf8');throw Error('未找到可确认的推荐报价，本次未用空值覆盖。');}
-  const coupon=couponValue(raw.couponText,offer);
-  const restricted=/prime|exclusive|member/i.test(raw.badge);
-  const type=coupon.status==='public_coupon'?'COUPON':/lightning/i.test(raw.badge)?'LD':raw.badge?'待确认':'平销';
+  const promotion=resolvePromotion(raw,config);
   const instant=new Date(),day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
   const businessDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
   const observation={asin:config.asin,date:day,businessDate,sourceTime:instant.toISOString(),sourceTimezone:'UTC',site:'US',currency:'USD',source:'Amazon前台',
-    list:offer,price:restricted?offer:coupon.price,eventPrice:coupon.status==='public_coupon'&&!restricted?coupon.price:null,
-    type:restricted?'待确认':type,event:type==='平销'?'':type,coupon,raw,
-    priceBasis:coupon.status==='public_coupon'&&!restricted?'推荐报价减公开Coupon（估算成交价）':'页面推荐报价（未确认实际订单成交）',
-    needsReview:restricted||coupon.status==='unconfirmed'||type==='待确认',
+    ...promotion,raw,
     ranks:[...raw.ranksText.matchAll(/#\s*([\d,]+)\s+in\s+([^\n#(]+)/g)].map(m=>({rank:Number(m[1].replaceAll(',','')),name:m[2].trim()}))};
   await page.screenshot({path:join(dirname(config.output),'amazon.png'),fullPage:false});report('核对完成，保存抓取证据',95);return{observation};
 }

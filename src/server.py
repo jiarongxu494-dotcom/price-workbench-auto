@@ -15,11 +15,14 @@ from urllib.request import urlopen, Request
 from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 
+BUILD = '2026.12.10-promotion-r1'
+
 
 class AutoHandler(Handler):
     def do_GET(self):
         if urlsplit(self.path).path == '/health' and self.allowed():
-            return self.reply(200, {'ok': True, 'service': 'price-workbench-auto', 'version': 1, 'pid': os.getpid()})
+            return self.reply(200, {'ok': True, 'service': 'price-workbench-auto', 'version': 1,
+                                    'build': BUILD, 'root': str(self.server.root), 'pid': os.getpid()})
         return super().do_GET()
 
     def do_POST(self):
@@ -36,17 +39,29 @@ class AutoHandler(Handler):
             if data.get('space', 'main') != 'main':
                 raise ValueError('示例和分享空间不执行自动任务。')
             action = route.removeprefix('/api/auto/')
-            if action == 'register':
-                script = self.server.root / 'register_schedule.ps1'
-                result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
-                                         '-Root', str(self.server.root), '-DataDir', str(self.server.databases['main'].directory)],
-                                        capture_output=True, text=True, timeout=45, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                if result.returncode:
-                    raise ValueError('Windows定时任务注册失败：' + (result.stderr or result.stdout)[-400:])
-                value = self.server.automation.status()
-            else:
-                value = self.server.automation.dispatch(action, data)
+            with self.server.lifecycle_lock:
+                if self.server.stopping.is_set():
+                    raise ValueError('组件正在更新，请稍后重试。')
+                if action == 'shutdown':
+                    if data.get('pid') != os.getpid():
+                        raise ValueError('组件进程已经变化，请重新检查。')
+                    if any(job.get('status') in ('queued', 'running') for job in self.server.automation.list_json('auto_jobs')):
+                        raise ValueError('正在导入或抓价，请等待任务完成后重试。')
+                    self.server.stopping.set()
+                    value = {'stopping': True}
+                elif action == 'register':
+                    script = self.server.root / 'register_schedule.ps1'
+                    result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
+                                             '-Root', str(self.server.root), '-DataDir', str(self.server.databases['main'].directory)],
+                                            capture_output=True, text=True, timeout=45, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    if result.returncode:
+                        raise ValueError('Windows定时任务注册失败：' + (result.stderr or result.stdout)[-400:])
+                    value = self.server.automation.status()
+                else:
+                    value = self.server.automation.dispatch(action, data)
             self.reply(200, {'ok': True, 'result': value})
+            if action == 'shutdown':
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
         except Conflict as exc:
             self.reply(409, {'ok': False, 'message': str(exc), 'conflict': True})
         except (ValueError, KeyError, TypeError) as exc:
@@ -60,18 +75,23 @@ class AutoServer(ThreadingHTTPServer):
 
     def __init__(self, address, root, directory):
         self.root = Path(root).resolve()
+        self.lifecycle_lock = threading.RLock()
+        self.stopping = threading.Event()
         self.databases = {'main': Database(directory), 'demo': Database(Path(directory) / 'demo')}
         self.automation = Automation(self.databases['main'], root)
         super().__init__(address, AutoHandler)
 
     def background(self):
-        while True:
+        while not self.stopping.is_set():
             try:
-                self.databases['main'].daily()
-                self.automation.run_due()
+                with self.lifecycle_lock:
+                    if self.stopping.is_set():
+                        return
+                    self.databases['main'].daily()
+                    self.automation.run_due()
             except Exception as exc:
                 (self.databases['main'].directory / 'background-error.txt').write_text(str(exc), encoding='utf-8')
-            time.sleep(30)
+            self.stopping.wait(30)
 
 
 def migrate_once(directory):
@@ -121,6 +141,7 @@ def main():
     if args.open:
         webbrowser.open(f'http://127.0.0.1:{args.port}/')
     server.serve_forever()
+    server.server_close()
 
 
 if __name__ == '__main__':
