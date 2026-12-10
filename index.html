@@ -4052,7 +4052,7 @@ rangeUpdateMessage=function(events){
 const toolSite='https://jiarongxu494-dotcom.github.io/price-workbench-auto/';
 const toolGuide=document.createElement('aside');toolGuide.id='pw-tool-online-guide';toolGuide.className='pw-tool-online-guide';
 toolGuide.innerHTML='<div><b>首次使用：启动本地保存组件</b><p>下载并完整解压自动版启动包，双击“启动自动版.cmd”。组件安装在本机固定目录，随后连接数据库、添加ASIN抓价任务。</p><small>已有本地后台运行时可直接连接；如浏览器询问本地网络访问，请允许此工作台连接你的电脑。</small></div><a class="pw-button pw-primary" download="price-workbench-auto-windows.zip">下载 Windows 启动包</a>';
-toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.10-alignment-r1/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
+toolGuide.querySelector('a').href='https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/download/auto-v2026.12.10-coupon-r1/price-workbench-auto-windows.zip';localBar.prepend(toolGuide);
 const toolPreviousSync=localSync;
 localSync=function(){toolPreviousSync();toolGuide.hidden=LOCAL_FROZEN||localConnected;if(!LOCAL_FROZEN&&!localConnected){$('pw-local-status').textContent='等待连接本地保存组件';$('pw-local-detail').textContent='先启动本地组件，再点击“连接电脑数据库”。首次使用可下载启动包。';localEmpty.querySelector('p').textContent='连接本地保存组件后，点击“开始编辑”上传自己的价格数据。';}};
 
@@ -5000,17 +5000,17 @@ document.addEventListener('change',e=>{const el=e.target;if(el.id==='pw-sales-as
  if(el.dataset.productField==='site'&&el.closest('#pw-products-dialog')){e.stopImmediatePropagation();if(!canEdit())return;const p=state.products[el.dataset.product],cfg=gridSites[el.value];if(!p||!cfg)return;p.site=el.value;p.currency=cfg.currency;p.timezone=cfg.timezone;p.deliveryPostalCode=cfg.postal;persist('修改产品站点');renderAll();}
 },true);
 
-// Coupon counts are estimates and require an explicitly confirmed sales amount basis.
+// Coupon units are inferred automatically. Revenue is net of Coupon by the user's chosen convention.
 function couponRecordEstimate(ctx){
- const inputs=feeBook().inputs[ctx.key]||{},rows=ctx.salesRows||[];
+ const rows=ctx.salesRows||[];
  if(ctx.type!=='coupon'||!ctx.record||!rows.length||rows.some(r=>recordStatus(r)!=='actual'))return null;
  const seen=new Set(),days=[];
- for(const row of rows){if(seen.has(row.date))continue;seen.add(row.date);const s=salesForPrice(row),basis=inputs.couponRevenueBasis||s?.revenueBasis||'unknown',confirmed=inputs.couponStable==='yes';
-  const result=DailyCore.coupon({regular:parseMoney(row.list),discounted:parseMoney(row.price),units:s?.units,revenue:s?.sales,revenueBasis:basis,variablePrices:row.variablePrices===true,otherDiscount:row.otherDiscount===true});
-  if(result.ok&&!confirmed){result.ok=false;result.units=null;result.sales=null;result.reason='请确认同日价格稳定，且无其他折扣';}
+ for(const row of rows){if(seen.has(row.date))continue;seen.add(row.date);const s=salesForPrice(row);
+  const result=DailyCore.coupon({regular:parseMoney(row.list),discounted:parseMoney(row.price),units:s?.units,revenue:s?.sales,revenueBasis:'net',variablePrices:row.variablePrices===true,otherDiscount:row.otherDiscount===true});
   days.push({date:row.date,row,s,result});
  }
- const fail=days.find(d=>!d.result.ok);return {ok:!fail,reason:fail?fail.date+'：'+fail.result.reason:'券后销售额反推 · 预估',days,units:fail?null:days.reduce((n,d)=>n+d.result.units,0),sales:fail?null:Math.round(days.reduce((n,d)=>n+d.result.sales,0)*100)/100};
+ const fail=days.find(d=>!d.result.ok),complete=days.filter(d=>d.result.ok);
+ return {ok:!fail,reason:fail?fail.date+'：'+fail.result.reason:'按已扣Coupon销售额自动反推 · 预估',days,completeDays:complete.length,knownUnits:complete.reduce((n,d)=>n+d.result.units,0),units:fail?null:days.reduce((n,d)=>n+d.result.units,0),sales:fail?null:Math.round(days.reduce((n,d)=>n+d.result.sales,0)*100)/100};
 }
 const couponPreviousValues=feeValues;
 feeValues=function(ctx){const base=couponPreviousValues(ctx),estimate=couponRecordEstimate(ctx);if(!estimate)return base;
@@ -5018,13 +5018,12 @@ feeValues=function(ctx){const base=couponPreviousValues(ctx),estimate=couponReco
 };
 const couponPreviousResult=feeResultHtml;
 feeResultHtml=function(ctx){const base=couponPreviousResult(ctx),estimate=couponRecordEstimate(ctx);if(!estimate)return base;
- return `<div class="pw-coupon-estimate"><b>Coupon用券量：${estimate.ok?estimate.units+' 件（预估）':'待确认'}</b><small>（挂价 × 销量 − 销售额）÷（挂价 − 券后价）</small>${estimate.ok?estimate.days.map(d=>`<small>${d.date}：（${salesMoney(parseMoney(d.row.list))} × ${d.s.units} − ${salesMoney(d.s.sales)}）÷ ${salesMoney(parseMoney(d.row.list)-parseMoney(d.row.price))} = <b>${d.result.units} 件</b></small>`).join(''):`<span class="pw-warn">${escapeHtml(estimate.reason)}</span>`}</div>`+base;
+ return `<div class="pw-coupon-estimate"><b>Coupon用券量：${estimate.ok?estimate.units+' 件（预估）':'待补齐'+(estimate.completeDays?' · 已估算 '+estimate.knownUnits+' 件':'')}</b><small>销售额按已扣除Coupon计算 · （挂价 × 销量 − 销售额）÷（挂价 − 券后成交价）</small>${estimate.days.map(d=>d.result.ok?`<small>${d.date}：（${salesMoney(parseMoney(d.row.list))} × ${d.s.units} − ${salesMoney(d.s.sales)}）÷ ${salesMoney(parseMoney(d.row.list)-parseMoney(d.row.price))} = <b>${d.result.units} 件（预估）</b></small>`:`<span class="pw-warn">${d.date}：${escapeHtml(d.result.reason)}</span>`).join('')}</div>`+base;
 };
 const couponPreviousPanel=feePanel;
-feePanel=function(ctx,options){const html=couponPreviousPanel(ctx,options),estimate=couponRecordEstimate(ctx);if(!estimate)return html;const inputs=feeBook().inputs[ctx.key]||{},box=document.createElement('div');box.innerHTML=html;const fields=box.querySelector('.pw-fee-fields');if(fields)fields.innerHTML=`<label>销售额口径<select data-fee-key="${escapeHtml(ctx.key)}" data-fee-field="couponRevenueBasis">${option('unknown','待确认',inputs.couponRevenueBasis||'unknown')}${option('net','已扣除Coupon',inputs.couponRevenueBasis)}${option('gross','未扣除Coupon',inputs.couponRevenueBasis)}</select></label><label>同日价格和折扣<select data-fee-key="${escapeHtml(ctx.key)}" data-fee-field="couponStable">${option('unknown','待确认',inputs.couponStable||'unknown')}${option('yes','价格稳定，仅有此Coupon',inputs.couponStable)}${option('no','有其他价格或折扣',inputs.couponStable)}</select></label><label>估算用券销量<input readonly value="${estimate.ok?estimate.units:'待确认'}"></label><label>估算用券销售额<input readonly value="${estimate.ok?feeMoney(estimate.sales,ctx.site):'待确认'}"></label>`;
- const out=box.querySelectorAll('.pw-fee-fields>label>input[readonly]');if(out[0])out[0].dataset.couponEstimateCount='';if(out[1])out[1].dataset.couponEstimateSales='';return box.innerHTML;
+feePanel=function(ctx,options){const html=couponPreviousPanel(ctx,options),estimate=couponRecordEstimate(ctx);if(!estimate)return html;const box=document.createElement('div');box.innerHTML=html;const fields=box.querySelector('.pw-fee-fields');if(fields)fields.innerHTML=`<label>估算用券销量<input readonly data-coupon-estimate-count value="${estimate.ok?estimate.units:'待补齐'}"></label><label>估算用券销售额<input readonly data-coupon-estimate-sales value="${estimate.ok?feeMoney(estimate.sales,ctx.site):'待补齐'}"></label>`;return box.innerHTML;
 };
-const couponPreviousRefresh=feeRefreshPanels;feeRefreshPanels=function(){couponPreviousRefresh();for(const panel of root.querySelectorAll('[data-fee-panel]')){const ctx=feeContexts.get(panel.dataset.feePanel);if(!ctx)continue;const e=couponRecordEstimate(ctx);if(!e)continue;const count=panel.querySelector('[data-coupon-estimate-count]'),sales=panel.querySelector('[data-coupon-estimate-sales]');if(count)count.value=e.ok?e.units:'待确认';if(sales)sales.value=e.ok?feeMoney(e.sales,ctx.site):'待确认';}};
+const couponPreviousRefresh=feeRefreshPanels;feeRefreshPanels=function(){couponPreviousRefresh();for(const panel of root.querySelectorAll('[data-fee-panel]')){const ctx=feeContexts.get(panel.dataset.feePanel);if(!ctx)continue;const e=couponRecordEstimate(ctx);if(!e)continue;const count=panel.querySelector('[data-coupon-estimate-count]'),sales=panel.querySelector('[data-coupon-estimate-sales]');if(count)count.value=e.ok?e.units:'待补齐';if(sales)sales.value=e.ok?feeMoney(e.sales,ctx.site):'待补齐';}};
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
