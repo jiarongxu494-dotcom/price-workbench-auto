@@ -19,7 +19,7 @@ async function responseFor(page,path,condition,action){
   const pause=1800-(Date.now()-(page.__salesQueryAt||0));if(pause>0)await page.waitForTimeout(pause);
   const pending=page.waitForResponse(r=>new URL(r.url()).pathname===path&&condition(requestFilter(r)),{timeout:45000});
   try{page.__salesQueryAt=Date.now();await action();const response=await pending,value=await response.json();if(!response.ok()||value.code!==1)throw Error('领星返回取数失败（'+response.status()+'/'+value.code+'）：'+String(value.msg||value.message||'请检查数据权限').slice(0,160));return {filter:requestFilter(response),value};}
-  catch(error){pending.catch(()=>{});throw error;}
+  catch(error){pending.catch(()=>{});if(error.name==='TimeoutError')throw Error('领星未返回当前店铺、ASIN和日期的数据，请重试；原销量保留。');throw error;}
 }
 export function selectStore(metadata,config){
   const site=config.site||'US',candidates=metadata.sellers.filter(s=>cleanStore(s.seller_simple_name,site)===cleanStore(config.store,site)&&s.currency_code===CURRENCY[site]);
@@ -74,15 +74,21 @@ async function collectHistory(page,config,selection){
   const volume=await responseFor(page,REPORT,f=>f.queryType==='volume'&&f.startDate===start&&f.endDate===end&&f.searchValue===config.asin,()=>page.getByText('销量',{exact:true}).filter({visible:true}).first().click());
   return historyRows(volume,amount,config,selection);
 }
+export async function selectHomeStore(page,selection){
+  let trigger=page.locator('.el-select').filter({has:page.locator('.fake-placeholder')}).filter({hasText:/全部店铺|TOPDON|Topdon/}).filter({visible:true}).first();
+  await trigger.click();const popup=page.locator('.el-select-dropdown:visible');
+  const exact=popup.locator('li[title="'+selection.sourceStore.replaceAll('"','\\"')+'"]');
+  await exact.first().waitFor({state:'visible',timeout:10000});
+  if(await exact.count()!==1)throw Error('领星店铺选项无法唯一匹配，请检查店铺权限。');
+  // Use the UI's explicit single-store command. Toggling selected entries can
+  // hit a reindexed locator and leave the prior task's store selected.
+  await exact.hover();await exact.getByRole('button',{name:'仅筛选此项'}).click();
+  await popup.waitFor({state:'hidden',timeout:8000});
+}
 export async function collectDaily(page,config,selection){
   page.on('response',r=>{if(new URL(r.url()).pathname===RANK)page.__lastRankFilter=requestFilter(r);});
   report('按店铺筛选领星首页',30);
-  // The home is freshly loaded. Clear any previously selected stores first.
-  let trigger=page.locator('.el-select').filter({has:page.locator('.fake-placeholder')}).filter({hasText:/全部店铺|TOPDON|Topdon/}).filter({visible:true}).first();
-  await trigger.click();const popup=page.locator('.el-select-dropdown:visible');
-  for(const item of await popup.locator('li.selected[title]').all())await item.click();
-  await popup.locator('li[title]').filter({hasText:selection.sourceStore}).filter({visible:true}).evaluateAll(ns=>{if(ns.filter(n=>n.getAttribute('title')===ns[0]?.getAttribute('title')).length>1)throw Error('店铺选项重复');});
-  await popup.locator('li[title="'+selection.sourceStore.replaceAll('"','\\"')+'"]').click();await popup.getByText('确定',{exact:true}).click();
+  await selectHomeStore(page,selection);
   const rank=page.locator('.home-card-box.rank-fifty');await rank.waitFor({state:'visible'});
   const search=rank.locator('.ak-flex-1.search-input > input:not([readonly])');
   const initial=await responseFor(page,RANK,f=>f.searchValue===config.asin&&f.sids?.length===1&&String(f.sids[0])===selection.storeId,async()=>{await search.fill(config.asin);await search.press('Enter');});
