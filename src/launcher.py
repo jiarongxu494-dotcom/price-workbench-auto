@@ -20,7 +20,7 @@ import winreg
 from urllib.request import build_opener, ProxyHandler, Request
 from zipfile import ZipFile
 
-VERSION = '2026.12.10-sales-r3'
+VERSION = '2026.12.10-alignment-r1'
 CLIENT = 'price-desktop-workbench'
 HTTP = build_opener(ProxyHandler({}))
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
