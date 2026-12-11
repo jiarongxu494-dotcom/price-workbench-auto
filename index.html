@@ -5084,7 +5084,7 @@ phaseRecordRule=function(row){
 };
 function compactRecordKey(row,{prices=true}={}){
  const rule=phaseRecordRule(row),ld=isLdRule(rule),time=ld?String(row.note||'').match(/时段\s*(\d{2}:\d{2})\s*\/\s*([\d.]+)小时/)?.[0]||'':'';
- return JSON.stringify([rowAsin(row),rowStore(row),row.site||feeSite(rowAsin(row)),rule?.id||activityIdentity(row),recordStatus(row),...(prices?[parseMoney(row.price),parseMoney(row.list),isPromotion(row)?parseMoney(row.eventPrice)??parseMoney(row.price):null]:[]),time]);
+ return JSON.stringify([rowAsin(row),rowStore(row),row.site||feeSite(rowAsin(row)),rule?.id||activityIdentity(row),recordStatus(row),...(prices?[parseMoney(row.price)]:[]),time]);
 }
 function compactSegments(rows,prices=true){
  const out=[],lastByIdentity=new Map();
