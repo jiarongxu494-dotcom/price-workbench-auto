@@ -5332,6 +5332,140 @@ renderSalesOverview=function(){
  renderActivityOverview(overviewDailyRows());
 };
 
+// Preserve existing nodes, rules and database save/conflict handling.
+root.querySelector('.pw-title-row').append(localBar);
+const compactMetricStrip=document.createElement('div');compactMetricStrip.className='pw-overview-metric-strip';
+overviewHost.prepend(compactMetricStrip);compactMetricStrip.append(overviewSales,$('pw-metrics'));
+const compactContentFingerprint=contentFingerprint,compactBusinessFingerprint=businessFingerprint;
+contentFingerprint=function(s){return JSON.stringify([compactContentFingerprint(s),s.activitySubmissions||{}]);};
+businessFingerprint=function(s){return JSON.stringify([compactBusinessFingerprint(s),s.activitySubmissions||{}]);};
+if(!SHARED_KEYS.includes('activitySubmissions'))SHARED_KEYS.push('activitySubmissions');
+const compactValidateWorkspace=validateWorkspace;
+validateWorkspace=function(s){
+ const result=compactValidateWorkspace(s),entries=s.activitySubmissions;
+ if(entries!==undefined){
+  if(!entries||typeof entries!=='object'||Array.isArray(entries)||Object.keys(entries).length>10000)throw Error('活动提报确认数据无效');
+  for(const [key,value] of Object.entries(entries))if(!key.startsWith('submission-v1:')||key.length>3000||!value||typeof value.confirmedAt!=='string'||!Number.isFinite(Date.parse(value.confirmedAt)))throw Error('活动提报确认记录无效');
+ }
+ return result;
+};
+function compactPlanGroups(){
+ return compactSegments(focusRows().filter(r=>recordStatus(r)==='plan'&&rowStore(r)===salesStore()&&String(r.site||salesSite()).toUpperCase()===salesSite()));
+}
+function compactSubmissionKey(group){
+ const row=group.rows[0];
+ return 'submission-v1:'+JSON.stringify([group.asin,rowStore(row),String(row.site||salesSite()).toUpperCase(),group.rule?.id||group.type,group.start,group.end,group.price,...[...new Set(group.rows.map(r=>String(r.startTime||r.businessStartTime||'')+'|'+String(r.endTime||'')+'|'+String(r.price??'')))].sort()]);
+}
+function compactSubmissionInfo(group,today=salesToday()){
+ if(group.status!=='plan'||!group.rule)return null;
+ const window=submissionWindow({ruleId:group.rule.id,start:group.start,end:group.end},group.rule,{today});
+ if(!window)return null;
+ const deadline=window.remindBy||window.latest;if(!deadline)return null;
+ const date=deadline.slice(0,10),time=deadline.slice(11,16),key=compactSubmissionKey(group),confirmed=state.activitySubmissions?.[key];
+ let overdue=date<today;
+ if(date===today&&time){const now=new Intl.DateTimeFormat('en-GB',{timeZone:window.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());overdue=now>time;}
+ return {group,key,window,deadline,date,confirmed,overdue,label:date.replaceAll('-','/')+(time?' '+time:'')+'前应提报 '+group.label+' 活动'};
+}
+function compactSubmissionItems(){
+ const today=salesToday();return compactPlanGroups().map(g=>compactSubmissionInfo(g,today)).filter(x=>x&&x.group.end>=today&&!x.confirmed&&x.date<=addDays(today,7)).sort((a,b)=>a.deadline.localeCompare(b.deadline)||a.group.start.localeCompare(b.group.start));
+}
+const compactOperatingAlerts=operatingAlerts;
+operatingAlerts=function(){return compactOperatingAlerts().filter(a=>a.to!=='planner').map(a=>({...a,severity:'error'}));};
+const compactActivityOverview=renderActivityOverview;let compactActivityScope='';
+renderActivityOverview=function(...args){
+ const range=currentRange(),scope=JSON.stringify([state.activeAsin,salesStore(),range.start,range.end,state.status,state.activityFilter]),list=$('pw-activity-overview'),top=scope===compactActivityScope?list.scrollTop:0;
+ const result=compactActivityOverview(...args);list.scrollTop=top;compactActivityScope=scope;return result;
+};
+const compactTaskStatus=gridTaskStatus;
+gridTaskStatus=function(task,sales=false){const html=compactTaskStatus(task,sales);return task[sales?'salesLastStatus':'lastStatus']==='failed'?`<div class="pw-capture-failed">${html}</div>`:html;};
+function compactRenderAlerts(){
+ const alerts=operatingAlerts(),submissions=compactSubmissionItems(),count=alerts.length+submissions.length;
+ overviewAlerts.innerHTML=`<div class="pw-overview-alert-head"><h3>待处理提醒</h3><span class="${count?'':'pw-good'}">${count?count+'项':'暂无待处理项'}</span></div><div class="pw-overview-alert-grid">${alerts.map(a=>`<button class="pw-exception" data-sales-go="${a.to}" ${a.id?`data-id="${escapeHtml(a.id)}"`:''} title="${escapeHtml(a.text||'')}"><b>${escapeHtml(a.title)}</b><span aria-hidden="true">↗</span></button>`).join('')}${submissions.map(s=>`<button class="pw-submission-reminder ${s.overdue?'pw-exception':''}" data-submission-open="${escapeHtml(s.key)}" title="${escapeHtml(s.group.start+'—'+s.group.end+' · '+s.group.asin)}"><b>${s.overdue?'已逾期 · ':''}${escapeHtml(s.label)}</b><span>${dateShort(s.group.start)}开始 ↗</span></button>`).join('')}</div>`;
+}
+let compactFitFrame;
+function compactFitOverview(){
+ cancelAnimationFrame(compactFitFrame);compactFitFrame=requestAnimationFrame(()=>{
+  if(state.page!=='overview')return;
+  overviewHost.style.removeProperty('height');overviewActivity.style.removeProperty('max-height');
+  if(innerWidth<1050||innerHeight<650)return;
+  const top=overviewHost.getBoundingClientRect().top+scrollY,bottom=18;
+  overviewHost.style.height=Math.max(360,innerHeight-top-bottom-6)+'px';
+ });
+}
+function compactHighlightDaily(){
+ const byDate=new Map(dailySeries().map(d=>[d.date,d]));
+ for(const tr of root.querySelectorAll('[data-daily-date]')){
+  const d=byDate.get(tr.dataset.dailyDate);if(!d)continue;
+  const error=d.missingPrice||d.missingSales||d.price?.planMismatch||dailyReviewReason(d.price||{});
+  tr.classList.toggle('pw-daily-exception',!!error);
+  if(d.missingSales){const cells=tr.querySelectorAll('td');for(const c of cells)if(c.textContent.trim()==='待同步')c.classList.add('pw-exception-text');}
+ }
+ for(const tr of root.querySelectorAll('.pw-auto-price-warning'))tr.classList.add('pw-daily-exception');
+ localStoragePanel.classList.toggle('pw-save-exception',!!localError||!!localWarning);
+}
+function compactRenderSubmissionControls(){
+ const table=$('pw-records').querySelector('.pw-phase-record-table');if(!table)return;
+ const all=compactPlanGroups(),byId=new Map(all.flatMap(g=>g.rows.map(r=>[r.id,g])));
+ table.querySelector('thead tr').insertAdjacentHTML('beforeend','<th class="pw-submission-cell">提报</th>');
+ for(const tr of table.querySelectorAll('[data-phase-record]')){
+  const visible=phaseGroups.find(g=>g.id===tr.dataset.phaseRecord),group=visible&&byId.get(visible.rows[0]?.id),info=group&&compactSubmissionInfo(group);
+  const cell=document.createElement('td');cell.className='pw-submission-cell';
+  if(!info)cell.textContent='—';
+  else{
+   cell.dataset.submissionKey=info.key;
+   cell.classList.toggle('pw-submission-overdue',info.overdue&&!info.confirmed&&group.end>=salesToday());
+   cell.innerHTML=`<span class="${info.confirmed?'pw-good':info.overdue&&group.end>=salesToday()?'pw-exception-text':''}">${info.confirmed?'已提报':info.deadline.replaceAll('-','/')+'前提报'}</span>${LOCAL_FROZEN?'':`<button type="button" class="pw-quiet-button" data-submission-toggle="${escapeHtml(info.key)}" ${phasePending.size?'disabled title="请先保存排期修改"':''}>${info.confirmed?'撤销确认':'确认已提报'}</button>`}`;
+  }
+  tr.append(cell);
+ }
+}
+const compactRenderRecords=renderRecords;
+renderRecords=function(...args){const r=compactRenderRecords(...args);compactRenderSubmissionControls();compactHighlightDaily();return r;};
+const compactRenderOverview=renderSalesOverview;
+renderSalesOverview=function(...args){
+ const r=compactRenderOverview(...args);if(state.page!=='overview')return r;
+ compactRenderAlerts();
+ const summary=salesSummary(),days=dailySeries();
+ overviewSales.querySelectorAll('[data-overview-kpi]').forEach(b=>{
+  const key=b.dataset.overviewKpi,missing=key==='units'?summary.units===null:key==='sales'?summary.sales===null:key==='asp'?summary.units>0&&summary.sales===null:!days.some(d=>d.price&&recordStatus(d.price)==='actual'&&parseMoney(d.price.price)!==null);
+  b.classList.toggle('pw-exception',!!missing);
+ });
+ $('pw-metrics').querySelector('[data-metric="list"]')?.classList.toggle('pw-exception',currentStats.matches.length<9);
+ compactHighlightDaily();compactFitOverview();return r;
+};
+const compactRenderAll=renderAll;
+renderAll=function(...args){const result=compactRenderAll(...args);compactFitOverview();return result;};
+const compactLocalSync=localSync;
+localSync=function(...args){const result=compactLocalSync(...args);localStoragePanel.classList.toggle('pw-save-exception',!!localError||!!localWarning);return result;};
+addEventListener('resize',compactFitOverview);
+let compactConfirming=false;
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-submission-open],[data-submission-toggle]');if(!button)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const key=button.dataset.submissionOpen||button.dataset.submissionToggle,group=compactPlanGroups().find(g=>compactSubmissionKey(g)===key);
+ if(!group){alertMessage('活动安排已变化，请刷新后查看。');return;}
+ if(button.hasAttribute('data-submission-open')){
+  if(phasePending.size){alertMessage('请先保存或撤销排期修改，再查看提报活动。');return;}
+  Object.assign(state,{page:'schedule',scheduleTab:'records',view:'activities',month:'custom',rangePreset:null,start:group.start,end:group.end,status:'plan',activityFilter:'all',pageIndex:0});
+  dailyMissingOnly=false;dailyIssueScope='all';renderAll();
+  const cell=[...root.querySelectorAll('[data-submission-key]')].find(c=>c.dataset.submissionKey===key);
+  if(cell){cell.closest('tr').classList.add('pw-submission-selected');cell.scrollIntoView({block:'nearest',inline:'nearest'});cell.querySelector('button')?.focus({preventScroll:true});}
+  return;
+ }
+ if(LOCAL_FROZEN||compactConfirming)return;
+ if(phasePending.size){alertMessage('请先保存排期修改，再确认提报。');return;}
+ const wasEditing=maintenance;compactConfirming=true;button.disabled=true;
+ try{
+  if(!maintenance){localEditCheckpoint();maintenance=true;}
+  state.activitySubmissions??={};
+  if(state.activitySubmissions[key])delete state.activitySubmissions[key];else state.activitySubmissions[key]={confirmedAt:new Date().toISOString()};
+  persist();await localWriteProject();
+  if(!wasEditing){localEditCheckpoint();maintenance=false;}
+  renderAll();
+ }catch(error){localFailure(error);renderAll();}
+ finally{compactConfirming=false;}
+},true);
+
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
 
@@ -6321,6 +6455,58 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace .pw-next-source>b{color:var(--pw-muted);font-weight:400}
 @media(max-width:1100px){#ad600s-price-workspace #pw-overview #pw-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){#ad600s-price-workspace .pw-overview-sales{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace #pw-overview #pw-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace .pw-overview-sale>strong{font-size:22px}#ad600s-price-workspace #pw-overview .pw-metric-value{font-size:21px}#ad600s-price-workspace .pw-overview-alert-grid>button{flex:1 1 160px}#ad600s-price-workspace .pw-time-source{grid-template-columns:1fr;gap:4px}#ad600s-price-workspace .pw-global-filters>.pw-sales-selection{flex:1 1 100%;width:100%;max-width:100%;min-width:0}#ad600s-price-workspace .pw-sales-asin-label input{width:100%}}
+</style>
+
+<style id="pw-overview-compact-20261211">
+#ad600s-price-workspace{box-sizing:border-box}
+#ad600s-price-workspace[data-page=overview] .pw-sidebar{height:calc(100dvh - 2px)}
+#ad600s-price-workspace .pw-header{padding-top:12px;padding-bottom:12px}
+#ad600s-price-workspace .pw-main{padding-top:12px;padding-bottom:14px}
+#ad600s-price-workspace .pw-title-row{margin:0 0 8px;gap:12px;flex-wrap:wrap;align-items:center}
+#ad600s-price-workspace .pw-title-row h1{margin:0;font-size:24px;line-height:1.4}
+#ad600s-price-workspace .pw-title-row>.pw-local-filebar{margin:0 0 0 auto;padding:0;flex:0 1 auto;min-width:0}
+#ad600s-price-workspace .pw-title-row .pw-local-actions{gap:6px;justify-content:flex-end;flex-wrap:wrap}
+#ad600s-price-workspace .pw-title-row .pw-local-actions .pw-button{padding:6px 10px;font-size:14px}
+#ad600s-price-workspace .pw-global-filters{padding-top:6px;padding-bottom:8px;margin-bottom:8px;gap:10px}
+#ad600s-price-workspace[data-page=schedule] .pw-global-filters{margin-bottom:22px}
+#ad600s-price-workspace #pw-overview{gap:8px;min-width:0}
+#ad600s-price-workspace .pw-overview-metric-strip{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;flex:none;min-width:0;overflow-x:auto;align-items:stretch;padding-bottom:2px}
+#ad600s-price-workspace #pw-overview .pw-overview-sales,#ad600s-price-workspace #pw-overview #pw-metrics{display:contents!important}
+#ad600s-price-workspace #pw-overview .pw-metric,#ad600s-price-workspace #pw-overview .pw-overview-sale{padding:9px 10px;min-width:0;grid-column:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+#ad600s-price-workspace #pw-overview .pw-metric-label,#ad600s-price-workspace #pw-overview .pw-overview-sale>span{font-size:12px;line-height:1.35;min-height:32px}
+#ad600s-price-workspace #pw-overview .pw-metric-value,#ad600s-price-workspace #pw-overview .pw-overview-sale>strong{font-size:clamp(18px,1.55vw,25px);line-height:1.3;letter-spacing:-.5px;font-weight:700;white-space:nowrap}
+#ad600s-price-workspace #pw-overview .pw-metric-foot{font-size:11px;margin-top:0;line-height:1.4;overflow-wrap:anywhere}
+#ad600s-price-workspace #pw-overview [data-overview-kpi=sales]>strong{font-size:clamp(17px,1.38vw,23px)}
+#ad600s-price-workspace #pw-overview>.pw-detail,#ad600s-price-workspace #pw-overview>.pw-overview-alerts{flex:none}
+#ad600s-price-workspace .pw-overview-alerts{padding:7px 10px}
+#ad600s-price-workspace .pw-overview-alert-head{margin-bottom:5px}
+#ad600s-price-workspace .pw-overview-alert-grid{gap:6px;max-height:112px;overflow:auto}
+#ad600s-price-workspace .pw-overview-alert-grid>button{padding:6px 8px;gap:9px;font-size:13px;line-height:1.4}
+#ad600s-price-workspace .pw-overview-alert-grid .pw-submission-reminder{background:var(--pw-blue-soft);border-color:color-mix(in srgb,var(--pw-blue) 35%,var(--pw-line))}
+#ad600s-price-workspace #pw-overview .pw-activity-panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:200px;overflow:hidden}
+#ad600s-price-workspace #pw-overview .pw-activity-panel .pw-panel-head{padding:10px 13px 5px;flex:none}
+#ad600s-price-workspace #pw-overview .pw-activity-totals{padding:0 13px 5px;flex:none}
+#ad600s-price-workspace #pw-overview .pw-activity-totals p{margin-top:3px}
+#ad600s-price-workspace #pw-overview .pw-activity-overview{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;padding:0 13px 7px;scrollbar-gutter:stable}
+#ad600s-price-workspace #pw-overview .pw-campaign-row{min-height:50px;padding-top:6px;padding-bottom:6px}
+#ad600s-price-workspace .pw-submission-cell{white-space:normal;min-width:140px;font-size:12px;line-height:1.5}
+#ad600s-price-workspace .pw-submission-cell>span,#ad600s-price-workspace .pw-submission-cell>button{display:block}
+#ad600s-price-workspace .pw-submission-cell button{font-size:12px;margin-top:3px;color:var(--pw-blue)}
+#ad600s-price-workspace .pw-submission-selected{outline:2px solid var(--pw-blue);outline-offset:-2px}
+#ad600s-price-workspace{--pw-exception-bg:light-dark(#fff0f0,#432428);--pw-exception-border:light-dark(#eda6ad,#a55562);--pw-exception-ink:light-dark(#b42335,#ffb2bd)}
+#ad600s-price-workspace .pw-exception,#ad600s-price-workspace .pw-overview-alert-grid>button.pw-exception{background:var(--pw-exception-bg)!important;border:1px solid var(--pw-exception-border)!important;color:var(--pw-exception-ink)!important}
+#ad600s-price-workspace .pw-exception:hover{box-shadow:0 0 0 1px var(--pw-exception-border)}
+#ad600s-price-workspace .pw-exception .pw-metric-value,#ad600s-price-workspace .pw-exception>strong,#ad600s-price-workspace .pw-exception-text{color:var(--pw-exception-ink)!important;font-weight:700!important}
+#ad600s-price-workspace .pw-capture-failed{background:var(--pw-exception-bg);border:1px solid var(--pw-exception-border);border-radius:5px;padding:4px 6px}
+#ad600s-price-workspace .pw-capture-failed .pw-warn{color:var(--pw-exception-ink)!important;font-weight:700}
+#ad600s-price-workspace .pw-daily-missing>td,#ad600s-price-workspace tr.pw-daily-exception>td,#ad600s-price-workspace .pw-submission-overdue{background:var(--pw-exception-bg)!important}
+#ad600s-price-workspace tr.pw-daily-exception>td:first-child{box-shadow:inset 3px 0 var(--pw-exception-ink)}
+#ad600s-price-workspace .pw-daily-missing .pw-warn,#ad600s-price-workspace .pw-daily-exception .pw-warn,#ad600s-price-workspace .pw-save-exception #pw-local-status,#ad600s-price-workspace .pw-phase-inline-error{color:var(--pw-exception-ink)!important}
+#ad600s-price-workspace .pw-calendar-empty.pw-daily-missing{background:var(--pw-exception-bg);border-color:var(--pw-exception-border)}
+#ad600s-price-workspace .pw-reference-forecast.is-risk,#ad600s-price-workspace .pw-reference-card.is-risk,#ad600s-price-workspace [aria-invalid=true]{background:var(--pw-exception-bg);border-color:var(--pw-exception-border);color:var(--pw-exception-ink)}
+@media(max-width:1250px){#ad600s-price-workspace .pw-overview-metric-strip{grid-template-columns:repeat(9,minmax(108px,1fr))}}
+@media(max-width:1049px),(max-height:649px){#ad600s-price-workspace #pw-overview .pw-activity-panel{flex:none;min-height:0}#ad600s-price-workspace #pw-overview .pw-activity-overview{max-height:340px;flex:none}#ad600s-price-workspace .pw-overview-alert-grid{max-height:160px}}
+@media(max-width:700px){#ad600s-price-workspace .pw-title-row{flex-direction:row;align-items:center}#ad600s-price-workspace .pw-title-row>.pw-local-filebar{flex-basis:100%;margin-left:0}#ad600s-price-workspace .pw-title-row .pw-local-actions{justify-content:flex-start}#ad600s-price-workspace .pw-title-row .pw-local-actions .pw-button{font-size:12px;padding:6px 8px}#ad600s-price-workspace .pw-overview-metric-strip{grid-template-columns:repeat(9,116px)}#ad600s-price-workspace #pw-overview .pw-metric-value,#ad600s-price-workspace #pw-overview .pw-overview-sale>strong{font-size:22px}}
 </style>
 
 </body></html>
