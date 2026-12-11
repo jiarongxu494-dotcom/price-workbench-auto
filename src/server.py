@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen, Request
 from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
-from evidence import snapshot_image
+from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.10-compact-r1'
+BUILD = '2026.12.11-erp-r1'
 
 
 class AutoHandler(Handler):
@@ -50,8 +50,11 @@ class AutoHandler(Handler):
                         raise ValueError('正在导入或抓价，请等待任务完成后重试。')
                     self.server.stopping.set()
                     value = {'stopping': True}
-                elif action == 'snapshot-image':
-                    image, mime = snapshot_image(self.server.automation, data.get('id'), data.get('thumbnail', True) is not False)
+                elif action in ('snapshot-image', 'query-image'):
+                    if action == 'query-image':
+                        image, mime = query_image(self.server.automation, data.get('id'), data.get('index'), data.get('thumbnail', True) is not False)
+                    else:
+                        image, mime = snapshot_image(self.server.automation, data.get('id'), data.get('thumbnail', True) is not False)
                     self.send_response(200)
                     self.send_header('Content-Type', mime)
                     self.send_header('Content-Length', str(len(image)))

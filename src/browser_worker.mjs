@@ -118,6 +118,61 @@ async function reportFrame(page){
   }
   throw Error('未找到价格数据报表筛选区。请检查中台权限或页面是否更新。');
 }
+export function reportQueryMatches(payload,asin,site,start,end){
+  return payload?.asin===asin&&Array.isArray(payload.site)&&payload.site.length===1&&payload.site[0]===site&&
+    payload.crawlTime0===start+' 00:00:00'&&payload.crawlTime1===end+' 23:59:59';
+}
+export async function selectReportDates(frame,start,end){
+  if(![start,end].every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d)||start>end)throw Error('中台查询日期无效。');
+  const range=frame.locator('.el-date-editor--daterange:visible,.el-date-editor--datetimerange:visible').first();
+  const begin=range.locator('input').nth(0),finish=range.locator('input').nth(1);
+  await begin.click();
+  const panel=frame.locator('.el-date-range-picker:visible').first();
+  await panel.waitFor({state:'visible',timeout:10000});
+  async function choose(day){
+    const target=Number(day.slice(0,4))*12+Number(day.slice(5,7))-1;
+    for(let step=0;step<240;step++){
+      const sides=[panel.locator('.el-date-range-picker__content.is-left'),panel.locator('.el-date-range-picker__content.is-right')];
+      const months=[];
+      for(const side of sides){
+        const label=await side.locator('.el-date-range-picker__header').innerText();
+        const match=label.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+        if(!match)throw Error('中台日历月份格式已变化，未提交查询。');
+        months.push(Number(match[1])*12+Number(match[2])-1);
+      }
+      const index=months.indexOf(target);
+      if(index>=0){
+        const cell=sides[index].locator('td.available:not(.prev-month):not(.next-month):not(.disabled)').filter({hasText:new RegExp('^\\s*'+Number(day.slice(8,10))+'\\s*$')});
+        if(await cell.count()!==1)throw Error('中台日期 '+day+' 不可选择，未提交查询。');
+        await cell.click();return;
+      }
+      const button=target<months[0]?sides[0].locator('button.el-icon-arrow-left'):sides[1].locator('button.el-icon-arrow-right');
+      await button.click();
+    }
+    throw Error('中台日历未能定位到 '+day+'，未提交查询。');
+  }
+  // Click both date cells so Element UI applies its configured full-day defaultTime.
+  // Filling text inputs loses the end-of-day time and queries midnight only.
+  await choose(start);await choose(end);
+  await panel.waitFor({state:'hidden',timeout:10000});
+  if(!(await begin.inputValue()).startsWith(start)||!(await finish.inputValue()).startsWith(end))throw Error('中台日历选择未生效，已停止导出。');
+}
+export async function queryReport(page,frame,{asin,site,start,end}){
+  const pending=page.waitForResponse(response=>{
+    const request=response.request();
+    return request.method()==='POST'&&new URL(response.url()).pathname==='/lenkor-sms/amazon/price/report/page';
+  },{timeout:60000});
+  const [response]=await Promise.all([pending,frame.getByRole('button',{name:'查询',exact:true}).filter({visible:true}).first().click()]);
+  const payload=response.request().postDataJSON();
+  if(!reportQueryMatches(payload,asin,site,start,end))throw Error('中台实际查询的 ASIN、站点或日期不符，已停止导出。');
+  if(!response.ok())throw Error('中台价格查询失败：HTTP '+response.status());
+  const body=await response.json();
+  if(body.success!==true||!Number.isInteger(body.data?.total)||body.data.total<0)throw Error('中台价格查询未返回可确认的记录数量，未判定为无数据。');
+  await frame.locator('.el-loading-mask:visible').first().waitFor({state:'hidden',timeout:60000});
+  if(body.data.total>0)await frame.locator('.el-table__body-wrapper .el-table__row:visible').first().waitFor({state:'visible',timeout:15000});
+  else await frame.locator('.el-table__empty-text:visible').first().waitFor({state:'visible',timeout:15000});
+  return {start,end,asin,site,total:body.data.total,from:payload.crawlTime0,to:payload.crawlTime1};
+}
 async function exportPrices(context,config){
   if(process.platform==='win32'){
     const running=execFileSync('tasklist',['/FI','IMAGENAME eq DingTalk.exe','/NH'],{encoding:'utf8',windowsHide:true});
@@ -142,32 +197,24 @@ async function exportPrices(context,config){
     await siteBox.click();await frame.locator('.el-select-dropdown:visible').getByText('US',{exact:true}).click();await asinInput.click();
   }
   await mkdir(config.downloadDir,{recursive:true});
-  const files=[];
+  const files=[],queries=[],queryEvidence=[];
   for(let i=0;i<config.ranges.length;i++){
     const [start,end]=config.ranges[i];report(`下载第${i+1}/${config.ranges.length}段：${start} 至 ${end}`,20+i*23);
-    let begin=frame.getByPlaceholder('开始日期',{exact:true}).filter({visible:true}).first();
-    let finish=frame.getByPlaceholder('结束日期',{exact:true}).filter({visible:true}).first();
-    if(!await begin.isVisible().catch(()=>false)){
-      const range=frame.locator('.el-date-editor--daterange:visible,.el-date-editor--datetimerange:visible').first();
-      if(await range.count()){begin=range.locator('input').nth(0);finish=range.locator('input').nth(1);}
-    }
-    if(!await begin.isVisible().catch(()=>false)||!await finish.isVisible().catch(()=>false))throw Error('中台抓取时间控件已变化，未提交未确认的日期范围。');
-    const oldStart=await begin.inputValue(),oldEnd=await finish.inputValue();
-    const fields=oldStart>end||oldEnd&&oldEnd<start?[[finish,end],[begin,start]]:[[begin,start],[finish,end]];
-    for(const [input,value] of fields){await input.fill(value);await input.press('Tab');}
+    await selectReportDates(frame,start,end);
     await asinInput.click();
-    if(!(await begin.inputValue()).startsWith(start)||!(await finish.inputValue()).startsWith(end)||await asinInput.inputValue()!==config.asin)throw Error('中台日期或 ASIN 筛选未生效，已停止导出。');
-    await frame.getByRole('button',{name:'查询',exact:true}).filter({visible:true}).first().click();
-    await frame.locator('.el-loading-mask:visible').first().waitFor({state:'hidden',timeout:60000});
-    const empty=frame.locator('.el-table__empty-text:visible');
-    if(await empty.count()&&/暂无数据|无数据/.test(await empty.first().innerText())){files.push(null);continue;}
+    const query=await queryReport(active,frame,{asin:config.asin,site:config.site,start,end});queries.push(query);
+    if(query.total===0){
+      const file=`erp-range-${String(i+1).padStart(3,'0')}.png`;
+      await active.screenshot({path:join(dirname(config.output),file),fullPage:false});
+      queryEvidence.push({...query,file});files.push(null);continue;
+    }
     const button=frame.getByRole('button',{name:'导出',exact:true}).filter({visible:true}).first();
     const [download]=await Promise.all([active.waitForEvent('download',{timeout:180000}),button.click()]);
     const suggested=download.suggestedFilename();if(!/\.xlsx$/i.test(suggested))throw Error('中台导出未返回 XLSX 文件，请手动检查报表。');
     const filename=join(config.downloadDir,`中台价格_${config.asin}_${start}_${end}_${Date.now()}.xlsx`);
     await download.saveAs(filename);files.push(filename);
   }
-  report('合并去重并生成取数预览',94);return{files};
+  report('合并去重并生成取数预览',94);return{files,queries,queryEvidence};
 }
 
 export async function setRegion(page,postalCode){

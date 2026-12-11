@@ -39,3 +39,30 @@ def snapshot_image(engine, snapshot_id, thumbnail=True):
         output = BytesIO()
         picture.convert('RGB').save(output, format='JPEG', quality=77)
     return output.getvalue(), 'image/jpeg'
+
+
+def query_image(engine, job_id, index, thumbnail=True):
+    if not isinstance(job_id, str) or not re.fullmatch(r'[a-f0-9]{32}', job_id):
+        raise ValueError('中台查询编号无效。')
+    if type(index) is not int or not 0 <= index < 90:
+        raise ValueError('中台截图序号无效。')
+    job = engine.get_job(job_id)
+    images = job.get('queryEvidence', [])
+    if job.get('kind') != 'import' or index >= len(images):
+        raise ValueError('此查询没有保存截图。')
+    name = images[index].get('file', '')
+    if not isinstance(name, str) or not re.fullmatch(r'erp-range-\d{3}\.png', name):
+        raise ValueError('中台截图文件无效。')
+    folder = Path(engine.jobs_dir).resolve()
+    image = (folder / job_id / name).resolve()
+    job_folder = folder / job_id
+    if not image.is_relative_to(job_folder) or not job_folder.is_relative_to(folder) or not image.is_file() or image.stat().st_size > 10 * 1024 * 1024:
+        raise ValueError('中台截图不存在或无法读取。')
+    if not thumbnail:
+        return image.read_bytes(), 'image/png'
+    from PIL import Image
+    with Image.open(image) as picture:
+        picture.thumbnail((176, 118))
+        output = BytesIO()
+        picture.convert('RGB').save(output, format='JPEG', quality=77)
+    return output.getvalue(), 'image/jpeg'

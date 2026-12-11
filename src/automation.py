@@ -492,7 +492,11 @@ class Automation:
                 elif job["kind"] == "import":
                     captures, missing, issues = parse_reports(result["files"], target["asin"], target["site"], config["ranges"])
                     if not captures:
-                        self.update_job(job_id, status="no_data", stage="中台无数据，请手动上传价格数据", progress=100, finishedAt=stamp(), missing=missing)
+                        confirmed_empty = bool(result.get('queries')) and all(q.get('total') == 0 for q in result['queries'])
+                        if not confirmed_empty:
+                            raise ValueError('中台查询有记录，但导出文件未解析到有效价格，请检查导出文件后重试。')
+                        self.update_job(job_id, status="no_data", stage="所选日期中台无数据，请手动上传价格数据", progress=100, finishedAt=stamp(), missing=missing,
+                                        queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), issues=issues)
                         return
                     current = self.db.load()
                     preview = build_preview(current["project"], captures)
@@ -501,7 +505,8 @@ class Automation:
                                  for a,b in config['ranges'] for d in range((date.fromisoformat(b)-date.fromisoformat(a)).days+1)]
                     self.update_job(job_id, status="preview", stage="导出完成，请确认取数", progress=100,
                                     expectedRevision=current["revision"], preview=preview, captures=captures,
-                                    missing=missing, issues=issues, missingDays=[d for d in all_dates if d not in represented], files=result["files"], finishedAt=stamp())
+                                    missing=missing, issues=issues, missingDays=[d for d in all_dates if d not in represented], files=result["files"],
+                                    queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), finishedAt=stamp())
                 else:
                     observation = result["observation"]
                     observation["store"] = self.db.load()["project"]["state"].get("products", {}).get(target["asin"], {}).get("store", "")
