@@ -16,7 +16,7 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.11-erp-r1'
+BUILD = '2026.12.11-overview-r2'
 
 
 class AutoHandler(Handler):
@@ -62,12 +62,7 @@ class AutoHandler(Handler):
                     self.wfile.write(image)
                     return
                 elif action == 'register':
-                    script = self.server.root / 'register_schedule.ps1'
-                    result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
-                                             '-Root', str(self.server.root), '-DataDir', str(self.server.databases['main'].directory)],
-                                            capture_output=True, text=True, timeout=45, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                    if result.returncode:
-                        raise ValueError('Windows定时任务注册失败：' + (result.stderr or result.stdout)[-400:])
+                    self.server.automation.register_schedule()
                     value = self.server.automation.status()
                 else:
                     value = self.server.automation.dispatch(action, data)

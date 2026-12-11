@@ -20,7 +20,7 @@ import winreg
 from urllib.request import build_opener, ProxyHandler, Request
 from zipfile import ZipFile
 
-VERSION = '2026.12.11-erp-r1'
+VERSION = '2026.12.11-overview-r2'
 CLIENT = 'price-desktop-workbench'
 HTTP = build_opener(ProxyHandler({}))
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -91,7 +91,14 @@ def install_payload(bundle, app_base):
                 target = stage.joinpath(*relative.parts)
                 filesystem_path(target.parent).mkdir(parents=True, exist_ok=True)
                 filesystem_path(target).write_bytes(data)
-        stage.rename(destination)
+        for attempt in range(20):
+            try:
+                stage.rename(destination)
+                break
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(.25)
         pointer.write_text(json.dumps({'root': str(destination)}), encoding='utf-8')
     except Exception:
         # Only remove the newly created staging directory under our installation root.

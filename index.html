@@ -791,12 +791,12 @@ function plannerTimingChecks(rows,event,rule){
   const previousFamily=sameFamily.filter(r=>r.date<start).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
   const nextFamily=sameFamily.filter(r=>r.date>end).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const cooldown=Number(rule.cooldown||0);
-  const beforeGap=previousFamily?Math.max(0,daysBetween(previousFamily.date,start)):null;
-  const afterGap=nextFamily?Math.max(0,daysBetween(end,nextFamily.date)):null;
-  if(previousFamily&&beforeGap<cooldown)checks.push('前序 '+familyName+' '+previousFamily.date+' 与当前开始日期相差 '+beforeGap+' 天，要求至少 '+cooldown+' 天');
-  if(nextFamily&&afterGap<cooldown)checks.push('当前结束日期与后续 '+familyName+' '+nextFamily.date+' 相差 '+afterGap+' 天，要求至少 '+cooldown+' 天');
+  const beforeGap=previousFamily?Math.max(0,daysBetween(previousFamily.date,start)-1):null;
+  const afterGap=nextFamily?Math.max(0,daysBetween(end,nextFamily.date)-1):null;
+  if(previousFamily&&beforeGap<cooldown)checks.push('前序 '+familyName+' '+previousFamily.date+' 结束后至本次开始前，完整空档 '+beforeGap+' 天，要求至少 '+cooldown+' 天');
+  if(nextFamily&&afterGap<cooldown)checks.push('当前结束日期与后续 '+familyName+' '+nextFamily.date+' 开始前完整空档 '+afterGap+' 天，要求至少 '+cooldown+' 天');
   if((isBD||isLD)&&rule.sameWeekBan!==false){const week=d=>{const x=new Date(d+'T00:00:00Z').getUTCDay();return addDays(d,-((x+6)%7));};const weeks=new Set();for(let d=start;d<=end;d=addDays(d,1))weeks.add(week(d));if(rows.some(r=>family(r)===(isBD?'LD':'BD')&&weeks.has(week(r.date))))checks.push('BD与LD不能安排在同一周');}
-  const interval=familyName?{family:familyName,cooldown,before:previousFamily?{date:previousFamily.date,type:activityIdentity(previousFamily),gap:beforeGap,openDays:Math.max(0,beforeGap-1),ok:beforeGap>=cooldown}:null,after:nextFamily?{date:nextFamily.date,type:activityIdentity(nextFamily),gap:afterGap,openDays:Math.max(0,afterGap-1),ok:afterGap>=cooldown}:null}:null;
+  const interval=familyName?{family:familyName,cooldown,before:previousFamily?{date:previousFamily.date,type:activityIdentity(previousFamily),gap:beforeGap,openDays:beforeGap,ok:beforeGap>=cooldown}:null,after:nextFamily?{date:nextFamily.date,type:activityIdentity(nextFamily),gap:afterGap,openDays:afterGap,ok:afterGap>=cooldown}:null}:null;
   return {checks,interval};
 }
 function plannerCheck(rows,event,config){
@@ -2404,7 +2404,7 @@ function calculatorExclusionNote(){return 'D 近30天最低价、E 近60天最�
 const originalRenderBasis=renderBasis;
 renderBasis=function(){originalRenderBasis();const panel=root.querySelector('.pw-basis-panel .pw-panel-head>div');if(panel){let note=panel.querySelector('.pw-calculator-exclusion-note');if(!note){note=document.createElement('span');note.className='pw-small pw-calculator-exclusion-note';panel.append(note);}note.textContent=calculatorExclusionNote();}};
 function freshStats(){
-  const rows=focusRows(),range=currentRange(),anchor=resolveStatsAnchor(rows,{...range,anchor:state.anchor,anchorAuto:state.anchorAuto,constrainRange:state.page==='schedule',today:TODAY});
+  const rows=focusRows(),range=currentRange(),anchor=resolveStatsAnchor(rows,{...range,anchor:state.anchor,anchorAuto:state.anchorAuto,constrainRange:['schedule','overview'].includes(state.page),today:TODAY});
   const result=getStats(rows,{anchor,listPrice:state.listPrice,today:TODAY});state.anchor=result.anchor;return result;
 }
 function metricExclusionText(rows){if(!rows?.length)return '';const groups=new Map();for(const r of rows){const label=(r.date.slice(0,4)+' '+activityIdentity(r)).replace(/\s+/g,' '),key=label+'|'+parseMoney(r.price);if(!groups.has(key))groups.set(key,{label,price:parseMoney(r.price),dates:[]});groups.get(key).dates.push(r.date);}return '已排除 '+[...groups.values()].map(g=>`${g.label} ${money(g.price)}（${dateShort(g.dates[0])}${g.dates.length>1?'–'+dateShort(g.dates.at(-1))+'，'+g.dates.length+'天':''}）`).join('；');}
@@ -2443,7 +2443,7 @@ renderPortfolioControls=function(){
 };
 const originalFilters=renderFilters;renderFilters=function(){originalFilters();const m=$('pw-month');const values=[...m.options].filter(o=>o.value!=='custom').map(o=>option(o.value,o.textContent,state.month)).join('');m.innerHTML=['this','last','30','90'].map((v,i)=>option('quick-'+v,['本月','上月','近30天','近90天'][i],state.rangePreset)).join('')+values+option('custom','自选日期区间',state.month);m.value=state.rangePreset?.startsWith('quick-')?state.rangePreset:state.month;$('pw-range').hidden=state.month!=='custom';};
 function chooseRange(key){const today=TODAY,first=today.slice(0,7)+'-01';state.rangePreset=key;state.anchorAuto=true;if(key==='quick-this'){state.month=today.slice(0,7);}else if(key==='quick-last'){state.month=addDays(first,-1).slice(0,7);}else if(key==='quick-30'||key==='quick-90'){state.month='custom';state.start=addDays(today,1-Number(key.slice(6)));state.end=today;}else{state.month=key;state.rangePreset=null;}state.pageIndex=0;renderAll();persist();}
-function showScheduleTab(){const tab=state.scheduleTab||'records';root.querySelectorAll('[data-x-tab]').forEach(b=>b.classList.toggle('is-active',b.dataset.xTab===tab));const overview=$('pw-schedule').querySelector('.pw-schedule-overview');overview.hidden=tab==='records';overview.querySelector('.pw-chart-panel').hidden=tab!=='chart';overview.querySelector('.pw-activity-panel').hidden=tab!=='activity';$('pw-schedule').querySelector('.pw-record-panel').hidden=tab!=='records';}
+function showScheduleTab(){const tab=state.scheduleTab==='chart'?'chart':'records';state.scheduleTab=tab;root.querySelectorAll('[data-x-tab]').forEach(b=>b.classList.toggle('is-active',b.dataset.xTab===tab));const overview=$('pw-schedule').querySelector('.pw-schedule-overview');overview.hidden=tab==='records';overview.querySelector('.pw-chart-panel').hidden=tab!=='chart';$('pw-schedule').querySelector('.pw-record-panel').hidden=tab!=='records';}
 const approvedRender=renderAll;renderAll=function(){syncRuleLibrary();state.selectedAsins=[state.activeAsin];approvedRender();showScheduleTab();if(state.page==='compare')renderComparison();if(state.page==='planner')renderPlanner();root.querySelectorAll('.pw-rule-actions button').forEach(b=>b.hidden=!maintenance);if(!maintenance&&$('pw-import-dialog').open)closeX('pw-import-dialog');};
 // Selection stays within the current ASIN and filtered date range.
 let batchSelection=new Set(),batchUndo=null;
@@ -2575,7 +2575,7 @@ function previewApplication(){if(!canEdit())return;const events=checkedEvents(),
 function applyProposal(){if(!canEdit()||!applicationPreview)return;const p=applicationPreview;for(const u of p.updates)u.after.store=u.before.store??state.products[p.asin]?.store??'';for(const row of p.additions)row.store=state.products[p.asin]?.store??'';if(p.asin!==state.activeAsin||p.key!==proposalKey()){closeX('pw-application-dialog');alertMessage('数据已变化，请重新预览。');return;}for(const u of p.updates){updateRecord(u.before.id,'note',u.after.note);state.patches[u.before.id]={...state.patches[u.before.id],...u.after};for(const id of u.removeIds)updateRecord(id,'_deleted',true);}for(const row of p.additions)state.added.push({...row,id:'plan-'+crypto.randomUUID()});const dates=[...p.updates.map(u=>u.after.date),...p.additions.map(r=>r.date)].sort();state.month='custom';state.start=dates[0];state.end=dates.at(-1);state.rangePreset=null;state.scheduleTab='records';state.view='calendar';state.page='schedule';proposalFingerprint=proposalKey();closeX('pw-application-dialog');persist('应用活动规划为计划');renderAll();alertMessage('已写入 '+dates.length+' 天计划，实际记录已保护。可继续保存并发布。');}
 function usedColumns(){return new Set([...INPUTS.map(i=>i.id),...state.rules.flatMap(r=>[r.out,...r.rules.map(f=>f.id)])]);}
 function nextColumn(){const used=usedColumns();for(let n=2;n<=702;n++){const id=colName(n);if(!used.has(id))return id;}throw Error('无可用列标识');}
-function editRule(){if(!canEdit())return;const r=activeScenario();showX('pw-rule-dialog',`<div class="pw-detail-head"><h2>活动与规则设置</h2>${xButton('关闭','close-rule')}</div><div class="pw-x-fields">${xLabel('活动名称',xInput('pw-r-name',r.name,'text','maxlength="60"'))}${xLabel('排期活动类型',xInput('pw-r-activity',r.activity||r.name,'text','maxlength="60"'))}${xLabel('适用年份（空白通用）',xInput('pw-r-year',r.year||'','number','min="2020" max="2100"'))}${xLabel('最少天数',xInput('pw-r-min',r.minDays||'','number','min="1" max="90"'))}${xLabel('最多天数',xInput('pw-r-max',r.maxDays||'','number','min="1" max="90"'))}${xLabel('最少日期间隔天数',xInput('pw-r-cooldown',r.cooldown||0,'number','min="0" max="366"'))}${xLabel('至少提前小时',xInput('pw-r-lead',r.leadHours||0,'number','min="0" max="8760"'))}${xLabel('来源 / 适用说明',xInput('pw-r-source',r.source||r.scope,'text','maxlength="240"'))}</div><div class="pw-table-wrap"><table><thead><tr><th>列</th><th>名称</th><th>公式</th><th></th></tr></thead><tbody>${r.rules.map(f=>`<tr><td>${f.id}</td><td><input data-r-label="${f.id}" value="${escapeHtml(state.labels[f.id]||f.label)}" maxlength="40"></td><td><input data-r-formula="${f.id}" value="${escapeHtml(state.formulas[f.id]??f.formula)}" maxlength="240"></td><td><label><input type="checkbox" data-r-remove="${f.id}">删除</label></td></tr>`).join('')}<tr><td>${r.out}</td><td>最终结果</td><td><input id="pw-r-result" value="${escapeHtml(state.formulas[r.out]??r.result)}" maxlength="240"></td><td></td></tr></tbody></table></div><label><input type="checkbox" id="pw-r-archived" ${r.archived?'checked':''}>在新规划中归档此活动</label><p id="pw-r-error" class="pw-warn" role="alert"></p><div class="pw-row pw-wrap">${xButton('保存规则','save-rule',true)}${xButton('+ 计算行','add-row-dialog')}${xButton('复制活动','duplicate-rule')}</div>`);}
+function editRule(){if(!canEdit())return;const r=activeScenario();showX('pw-rule-dialog',`<div class="pw-detail-head"><h2>活动与规则设置</h2>${xButton('关闭','close-rule')}</div><div class="pw-x-fields">${xLabel('活动名称',xInput('pw-r-name',r.name,'text','maxlength="60"'))}${xLabel('排期活动类型',xInput('pw-r-activity',r.activity||r.name,'text','maxlength="60"'))}${xLabel('适用年份（空白通用）',xInput('pw-r-year',r.year||'','number','min="2020" max="2100"'))}${xLabel('最少天数',xInput('pw-r-min',r.minDays||'','number','min="1" max="90"'))}${xLabel('最多天数',xInput('pw-r-max',r.maxDays||'','number','min="1" max="90"'))}${xLabel('最少完整空档天数',xInput('pw-r-cooldown',r.cooldown||0,'number','min="0" max="366"'))}${xLabel('至少提前小时',xInput('pw-r-lead',r.leadHours||0,'number','min="0" max="8760"'))}${xLabel('来源 / 适用说明',xInput('pw-r-source',r.source||r.scope,'text','maxlength="240"'))}</div><div class="pw-table-wrap"><table><thead><tr><th>列</th><th>名称</th><th>公式</th><th></th></tr></thead><tbody>${r.rules.map(f=>`<tr><td>${f.id}</td><td><input data-r-label="${f.id}" value="${escapeHtml(state.labels[f.id]||f.label)}" maxlength="40"></td><td><input data-r-formula="${f.id}" value="${escapeHtml(state.formulas[f.id]??f.formula)}" maxlength="240"></td><td><label><input type="checkbox" data-r-remove="${f.id}">删除</label></td></tr>`).join('')}<tr><td>${r.out}</td><td>最终结果</td><td><input id="pw-r-result" value="${escapeHtml(state.formulas[r.out]??r.result)}" maxlength="240"></td><td></td></tr></tbody></table></div><label><input type="checkbox" id="pw-r-archived" ${r.archived?'checked':''}>在新规划中归档此活动</label><p id="pw-r-error" class="pw-warn" role="alert"></p><div class="pw-row pw-wrap">${xButton('保存规则','save-rule',true)}${xButton('+ 计算行','add-row-dialog')}${xButton('复制活动','duplicate-rule')}</div>`);}
 function saveRule(){const r=state.rules.find(r=>r.id===state.scenario),next={...r,name:$('pw-r-name').value.trim(),activity:$('pw-r-activity').value.trim(),year:$('pw-r-year').value?Number($('pw-r-year').value):null,minDays:$('pw-r-min').value?Number($('pw-r-min').value):null,maxDays:$('pw-r-max').value?Number($('pw-r-max').value):null,cooldown:Number($('pw-r-cooldown').value),leadHours:Number($('pw-r-lead').value),source:$('pw-r-source').value,scope:$('pw-r-source').value,updatedAt:TODAY,archived:$('pw-r-archived').checked,result:$('pw-r-result').value.trim()};next.rules=r.rules.filter(f=>!root.querySelector('[data-r-remove="'+f.id+'"]')?.checked).map(f=>({...f,label:root.querySelector('[data-r-label="'+f.id+'"]').value,formula:root.querySelector('[data-r-formula="'+f.id+'"]').value}));try{if(!next.name||!next.activity)throw Error('请填写活动名称及类型');if(next.minDays&&(!next.maxDays||next.minDays>next.maxDays))throw Error('活动天数范围无效');for(const f of [...next.rules,{formula:next.result}])evaluateFormula(f.formula,()=>100);const checked=calculateScenario(next,Object.fromEntries(INPUTS.map(i=>[i.id,100])));if(checked.error)throw Error(checked.error);const candidate={...state,rules:state.rules.map(s=>s.id===next.id?next:s)};validateExtensions(candidate);state.rules=candidate.rules;for(const f of [...r.rules,{id:r.out}]){delete state.formulas[f.id];delete state.labels[f.id];}syncRuleLibrary();persist('修改活动规则 '+next.name);closeX('pw-rule-dialog');renderAll();}catch(e){$('pw-r-error').textContent=e.message;}}
 function addRule(){if(!canEdit())return;const out=nextColumn(),id='custom-'+Date.now();state.rules.push({id,name:'自定义活动',activity:'自定义',scope:'用户规则，待配置',source:'用户自定义',out,rules:[],result:'B*0.9',minDays:1,maxDays:14,cooldown:0,leadHours:24,updatedAt:TODAY});state.scenario=id;syncRuleLibrary();persist('新增活动规则');renderCalculator();editRule();}
 function addInput(){if(!canEdit())return;const id=nextColumn();state.extraInputs.push({id,label:'自定义输入 '+id});state.editRules=true;syncRuleLibrary();persist('新增计算器输入列');renderCalculator();}
@@ -3048,7 +3048,7 @@ function arrangeFullRange(rows,types,config,start,end,options={}){
       }
       if(next)break;
     }
-    const previous=timing.interval?.before,eligible=previous?addDays(previous.date,Number(meta.rule.cooldown)||0):null;
+    const previous=timing.interval?.before,eligible=previous?addDays(previous.date,(Number(meta.rule.cooldown)||0)+1):null;
     let checks=diagnosis.checks.length?[...diagnosis.checks]:[diagnosis.reason];
     if(eligible&&eligible>end)checks=['规划结束 '+end+' 早于间隔允许的最早日期 '+eligible,...checks.filter(check=>!check.startsWith('前序 '))];
     return {...diagnosis,ruleId:meta.id,name:meta.rule.name,draft:diagnosis.draft||first.draft,checks,previous:previous?{date:previous.date,cooldown:Number(meta.rule.cooldown)||0,type:activityIdentity(previous)}:null,eligible,next,cap:diagnosis.cap===undefined?first.checked.cap:diagnosis.cap,limited:limited&&!!meta.domain.length};
@@ -3141,7 +3141,7 @@ function phaseFindDate(source,history,config,others,baseline){
   if(target!==null&&floor!==null&&target<floor)return {message:'当前价格低于MAP底线，请先调整价格再查看建议。'};
   const preserve=new Set(evaluateStages(history,others,config).filter(e=>e.selected!==false&&e.ok).map(e=>e.id));
   let first=source.start>config.today?source.start:addDays(config.today,1);
-  if(baseline?.interval?.before){const eligible=addDays(baseline.interval.before.date,baseline.interval.cooldown);if(eligible>first)first=eligible;}
+  if(baseline?.interval?.before){const eligible=addDays(baseline.interval.before.date,baseline.interval.cooldown+1);if(eligible>first)first=eligible;}
   const limit=addDays(first,365);
   for(let start=first;start<=limit;start=addDays(start,1)){
     const event={...source,start,end:addDays(start,duration-1),selected:true};
@@ -3617,12 +3617,12 @@ function simConditionList(event,context='row'){
 function draftBeforeGap(event){
   const interval=event.interval,previous=interval?.before;if(!previous)return '';
   const min=interval.cooldown,gap=previous.gap;
-  return gap>=min?`与上次间隔：已间隔 ${gap} 天，满足至少 ${min} 天的要求。`:`与上次间隔：目前只有 ${gap} 天，要求至少 ${min} 天，还差 ${min-gap} 天；最早可从 ${dateText(addDays(previous.date,min))} 开始。`;
+  return gap>=min?`与上次间隔：中间完整空出 ${gap} 天，满足至少 ${min} 天。`:`与上次间隔：中间只空出 ${gap} 天，需完整空出 ${min} 天，还差 ${min-gap} 天；最早可从 ${dateText(addDays(previous.date,min+1))} 开始。`;
 }
 function draftAfterGap(event){
   const interval=event.interval,next=interval?.after;if(!next)return '';
   const min=interval.cooldown,gap=next.gap;
-  return `下次 ${next.type||interval.family} 已安排在 ${dateText(next.date)} 开始；`+(gap>=min?`距本次结束 ${gap} 天，满足至少 ${min} 天的要求。`:`距本次结束仅 ${gap} 天，还差 ${min-gap} 天；下次最早可从 ${dateText(addDays(event.end,min))} 开始。`);
+  return `下次 ${next.type||interval.family} 已安排在 ${dateText(next.date)} 开始；`+(gap>=min?`中间完整空出 ${gap} 天，满足至少 ${min} 天。`:`中间只空出 ${gap} 天，还差 ${min-gap} 天；下次最早可从 ${dateText(addDays(event.end,min+1))} 开始。`);
 }
 function draftTimingItems(event){
   const rule=event.rule||{},duration=daysBetween(event.start,event.end)+1,interval=event.interval,items=[{text:`本次执行：${phaseDateLabel(event.start)}${event.start===event.end?'':' — '+phaseDateLabel(event.end)}，共 ${duration} 天。`,kind:'fact'}];
@@ -3633,7 +3633,7 @@ function draftTimingItems(event){
     if(previous){items.push({text:`上次 ${previous.type||interval.family}：${dateText(previous.date)} 结束。`,kind:'fact'});items.push({text:draftBeforeGap(event),kind:previous.ok?'good':'warn'});}
     else items.push({text:`历史记录中未找到上次 ${interval.family}。`,kind:'fact'});
     if(next)items.push({text:draftAfterGap(event),kind:next.ok?'good':'warn'});
-    else if(interval.cooldown>0)items.push({text:`若再安排下一次 ${interval.family}，最早可从 ${dateText(addDays(event.end,interval.cooldown))} 开始。`,kind:'fact'});
+    else if(interval.cooldown>0)items.push({text:`若再安排下一次 ${interval.family}，最早可从 ${dateText(addDays(event.end,interval.cooldown+1))} 开始。`,kind:'fact'});
     if(rule.sameWeekBan!==false){const other=interval.family==='BD'?'LD':'BD',conflict=event.checks.some(check=>check==='BD与LD不能安排在同一周');items.push({text:conflict?`同周检查：本次所在周还安排了 ${other}，请将 BD 和 LD 分到不同周（周一至周日为一周）。`:`同周检查：本次所在周未安排 ${other}，满足 BD 和 LD 分开周执行的要求。`,kind:conflict?'warn':'good'});}
   }else items.push({text:'同类间隔：此活动未设置最短间隔要求。',kind:'fact'});
   return items;
@@ -5153,13 +5153,13 @@ function compactMessage(message){return /waitForResponse|Timeout.*exceeded/.test
 function compactTaskRows(){return (autoStatus?.tasks||[]).filter(t=>String(state.products[t.asin]?.store||'')===compactStore&&(!compactAsin||t.asin===compactAsin));}
 autoTaskList=function(){
  const host=$('pw-auto-tasks');if(!host||!autoStatus)return;const disabled=maintenance&&!LOCAL_FROZEN?'':'disabled',tasks=compactTaskRows(),selected=tasks.filter(t=>gridSelectedTasks.has(t.id));
- host.innerHTML=`<div class="pw-sync-section-head"><h3>每日采集</h3><span>每天20:00（北京）</span><button class="pw-button" data-auto="add" ${disabled}>＋添加任务</button>${selected.length?`<button class="pw-quiet-button" data-grid-task="resume">恢复所选</button><button class="pw-quiet-button" data-grid-task="pause">暂停所选</button>`:''}</div><div class="pw-grid-scroll"><table class="pw-grid-table pw-grid-tasks"><thead><tr><th><input type="checkbox" id="pw-task-all" aria-label="选择筛选内全部任务" ${tasks.length&&selected.length===tasks.length?'checked':''} ${disabled}></th><th>ASIN / 型号</th><th>价格</th><th>销量</th><th>下次执行</th><th>操作</th></tr></thead><tbody>${tasks.map(t=>{const p=state.products[t.asin]||{},zone=p.timezone||'America/Los_Angeles';return `<tr><td><input type="checkbox" data-grid-task-select="${t.id}" ${gridSelectedTasks.has(t.id)?'checked':''} ${disabled} aria-label="选择 ${t.asin}"></td><td><b>${t.asin}</b><small>${escapeHtml(productName(t.asin))}</small></td><td>${gridTaskStatus(t)}</td><td>${gridTaskStatus(t,true)}</td><td>${t.enabled?escapeHtml(autoTime(t.nextRunAt)):'已暂停'}${t.enabled&&t.nextRunAt?`<small>${escapeHtml(DailyCore.clock(t.nextRunAt,zone))}</small>`:''}</td><td><div class="pw-sync-actions"><button class="pw-quiet-button" data-auto="run" data-auto-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>抓价格</button><button class="pw-quiet-button" data-compact-sync="daily-sales" data-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>更新销量</button><button class="pw-quiet-button" data-auto="pause" data-auto-id="${t.id}" data-enabled="${!t.enabled}" ${disabled}>${t.enabled?'暂停':'恢复'}</button><button class="pw-quiet-button pw-warn" data-auto="delete" data-auto-id="${t.id}" ${disabled}>删除</button></div></td></tr>`;}).join('')||'<tr><td colspan="6">此店铺 / ASIN 尚无每日任务</td></tr>'}</tbody></table></div>`;
+ scheduleCaptureDraft();host.innerHTML=`<div class="pw-sync-section-head"><h3>每日采集</h3><span class="pw-schedule-brief">${scheduleBrief()}</span><button class="pw-quiet-button" data-time-action="toggle">${scheduleEditing?'收起':'修改时间'}</button><button class="pw-button" data-auto="add" ${disabled}>＋添加任务</button>${selected.length?`<button class="pw-quiet-button" data-grid-task="resume">恢复所选</button><button class="pw-quiet-button" data-grid-task="pause">暂停所选</button>`:''}</div><div id="pw-schedule-editor-host">${scheduleEditorHtml()}</div><div class="pw-grid-scroll"><table class="pw-grid-table pw-grid-tasks"><thead><tr><th><input type="checkbox" id="pw-task-all" aria-label="选择筛选内全部任务" ${tasks.length&&selected.length===tasks.length?'checked':''} ${disabled}></th><th>ASIN / 型号</th><th>价格</th><th>销量</th><th>下次执行（北京）</th><th>操作</th></tr></thead><tbody>${tasks.map(t=>{const p=state.products[t.asin]||{},zone=p.timezone||'America/Los_Angeles';return `<tr><td><input type="checkbox" data-grid-task-select="${t.id}" ${gridSelectedTasks.has(t.id)?'checked':''} ${disabled} aria-label="选择 ${t.asin}"></td><td><b>${t.asin}</b><small>${escapeHtml(productName(t.asin))}</small></td><td>${gridTaskStatus(t)}</td><td>${gridTaskStatus(t,true)}</td><td>${scheduleNextHtml(t,zone)}</td><td><div class="pw-sync-actions"><button class="pw-quiet-button" data-auto="run" data-auto-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>抓价格</button><button class="pw-quiet-button" data-compact-sync="daily-sales" data-id="${t.id}" ${disabled||!t.enabled?'disabled':''}>更新销量</button><button class="pw-quiet-button" data-auto="pause" data-auto-id="${t.id}" data-enabled="${!t.enabled}" ${disabled}>${t.enabled?'暂停':'恢复'}</button><button class="pw-quiet-button pw-warn" data-auto="delete" data-auto-id="${t.id}" ${disabled}>删除</button></div></td></tr>`;}).join('')||'<tr><td colspan="6">此店铺 / ASIN 尚无每日任务</td></tr>'}</tbody></table></div>`;
  const schedule=$('pw-auto-schedule');if(schedule)schedule.innerHTML=autoStatus.schedule.installed?'':`<button class="pw-quiet-button pw-warn" data-auto="register" ${disabled}>启用每日定时</button>`;
  const path=$('pw-auto-download-path');if(path)path.textContent=autoStatus.downloadPath;autoLoginStatus();compactInitialState();
 };
 openAutoDialog=async function(){
  if(LOCAL_FROZEN)return;if(!localConnected)throw Error('请先启动自动版组件并连接电脑数据库。');
- autoStatus=await autoRequest('status');if(!autoStatus.features?.includes('compact-daily-sync')){showX('pw-auto-dialog','<div class="pw-detail-head"><h2>更新采集组件</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><p>运行新版组件后，启用每日一次采集和中台补录。</p><a class="pw-button pw-primary" href="https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/latest/download/Start.exe">下载新版组件</a>');return;}await autoReconcile(autoStatus);compactChoose();const disabled=maintenance?'':'disabled',settings=autoStatus.settings;
+ autoStatus=await autoRequest('status');if(!autoStatus.features?.includes('compact-daily-sync')){showX('pw-auto-dialog','<div class="pw-detail-head"><h2>更新采集组件</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><p>运行新版组件后，使用分来源采集时间和中台补录。</p><a class="pw-button pw-primary" href="https://github.com/jiarongxu494-dotcom/price-workbench-auto/releases/latest/download/Start.exe">下载新版组件</a>');return;}await autoReconcile(autoStatus);compactChoose();const disabled=maintenance?'':'disabled',settings=autoStatus.settings;
  showX('pw-auto-dialog',`<div class="pw-detail-head"><h2>领星导入 / 中台导入 / 每日自动抓价</h2><button class="pw-quiet-button" data-auto="close">关闭</button></div><details class="pw-sync-settings"><summary>连接设置</summary><div class="pw-sync-settings-grid"><label>浏览器<select id="pw-auto-browser" ${disabled}>${option('msedge','Microsoft Edge',settings.browser)}${option('chrome','Google Chrome',settings.browser)}${option('custom','其他 Chromium 浏览器',settings.browser)}</select></label><label>中台网址<input id="pw-auto-login-url" value="${escapeHtml(settings.loginUrl)}" ${disabled}></label><label>下载目录<input id="pw-auto-directory" value="${escapeHtml(settings.downloadDir||'')}" placeholder="留空使用下载文件夹" ${disabled}></label><label>登录配置目录<input id="pw-auto-profile" value="${escapeHtml(settings.browserProfile||'')}" ${disabled}></label><label id="pw-auto-executable-label" ${settings.browser==='custom'?'':'hidden'}>浏览器程序<input id="pw-auto-executable" value="${escapeHtml(settings.browserExecutable||'')}" ${disabled}></label><div class="pw-sync-settings-actions"><button class="pw-button" data-auto="save-settings" ${disabled}>保存设置</button><button class="pw-button" data-auto="login" ${disabled}>登录中台</button><button class="pw-button" data-compact-sync="login-sales" ${disabled}>登录领星</button></div></div><div class="pw-sync-status"><span id="pw-auto-login-status"></span><span id="pw-auto-settings-result"></span><span id="pw-auto-download-path"></span></div></details><div class="pw-sync-filters"><label>店铺<select id="pw-auto-store">${compactStoreOptions(compactStore)}</select></label><label>ASIN / 型号<input id="pw-auto-asin" list="pw-auto-asin-options" autocomplete="off"><datalist id="pw-auto-asin-options"></datalist></label><button class="pw-quiet-button" data-auto="products">ASIN管理</button></div><section class="pw-sync-initial"><div class="pw-sync-section-head"><h3>首次导入</h3><span id="pw-initial-status"></span></div><div class="pw-sync-initial-actions"><button class="pw-button pw-primary" data-auto="import" ${disabled}>导入中台近90天价格</button><button class="pw-button" id="pw-initial-sales" data-compact-sync="initial-sales" ${disabled}>导入领星近90天销量</button><span id="pw-auto-schedule"></span></div></section><div id="pw-auto-current" hidden></div><p id="pw-auto-error" class="pw-warn" role="alert"></p><p id="pw-sales-sync-error" class="pw-warn" role="alert"></p><p id="pw-auto-data-changed" hidden>数据已更新 <button class="pw-quiet-button" data-auto="reload">读取最新数据</button></p><div id="pw-auto-tasks"></div><details class="pw-auto-log"><summary id="pw-auto-log-summary">最近执行结果</summary><div id="pw-auto-jobs"></div></details>`);
  compactSelection();autoTaskList();autoJobs();clearInterval(autoPollTimer);autoPollTimer=setInterval(()=>{if(!$('pw-auto-dialog')?.open){clearInterval(autoPollTimer);return;}autoRefreshStatus().catch(autoError);},2500);
 };
@@ -5268,6 +5268,68 @@ renderRecords=function(...args){
   if(rows.length>10){const height=head.getBoundingClientRect().height+rows.slice(0,10).reduce((n,r)=>n+r.getBoundingClientRect().height,0)+2;box.style.maxHeight=height+'px';}
   else box.style.maxHeight='';
   return result;
+};
+
+// Compact overview and independently editable capture schedules, 2026.12.11.
+let scheduleEditing=false,scheduleDraft=null,scheduleSaving=false,scheduleMessage='';
+function scheduleBrief(){const s=autoStatus?.settings||{};return autoStatus?.features?.includes('separate-schedules')?`北京 · 价格 ${(s.priceTimes||[]).join(' / ')} · 销量 ${(s.salesTimes||[]).join(' / ')}`:'组件需更新后设置分来源时间';}
+function scheduleCaptureDraft(){if(!scheduleEditing||!$('pw-schedule-editor-host'))return;for(const source of ['price','sales']){const inputs=[...$('pw-schedule-editor-host').querySelectorAll(`[data-capture-time="${source}"]`)];if(inputs.length)scheduleDraft[source+'Times']=inputs.map(x=>x.value);}}
+function scheduleEditorHtml(){
+ if(!scheduleEditing)return '';
+ const editable=maintenance&&!LOCAL_FROZEN&&!scheduleSaving,disabled=editable?'':'disabled';
+ if(!autoStatus?.features?.includes('separate-schedules'))return '<p class="pw-warn">请先运行新版组件，再设置采集时间。</p>';
+ return `<div class="pw-time-editor">${['price','sales'].map(source=>`<div class="pw-time-source"><strong>${source==='price'?'价格':'领星销量'}</strong><div>${scheduleDraft[source+'Times'].map((time,i)=>`<label class="pw-time-chip"><input type="time" data-capture-time="${source}" value="${escapeHtml(time)}" aria-label="${source==='price'?'价格':'领星销量'}采集时间${i+1}" ${disabled}><button class="pw-quiet-button" data-time-action="remove" data-source="${source}" data-index="${i}" aria-label="移除此采集时间" ${!editable||scheduleDraft[source+'Times'].length===1?'disabled':''}>×</button></label>`).join('')}<button class="pw-quiet-button" data-time-action="add" data-source="${source}" ${!editable||scheduleDraft[source+'Times'].length>=8?'disabled':''}>＋时间</button></div></div>`).join('')}<div class="pw-time-actions"><span>北京时间</span><button class="pw-button pw-primary" data-time-action="save" ${disabled}>${scheduleSaving?'保存中…':'保存时间'}</button><span class="pw-time-message ${scheduleMessage.startsWith('已保存')?'pw-good':'pw-warn'}" role="status">${escapeHtml(scheduleMessage||(!maintenance?'开始编辑后可修改':''))}</span></div></div>`;
+}
+function scheduleNextHtml(task,zone){
+ if(!task.enabled)return '已暂停';
+ if(!autoStatus?.features?.includes('separate-schedules'))return escapeHtml(autoTime(task.nextRunAt));
+ return [['价格',task.nextPriceRunAt],['销量',task.nextSalesRunAt]].map(([label,value])=>`<span class="pw-next-source" title="${value?escapeHtml(DailyCore.clock(value,zone)):''}"><b>${label}</b>${value?escapeHtml(autoTime(value)):'未启用'}</span>`).join('');
+}
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-time-action]');if(!button||!root.contains(button))return;event.preventDefault();event.stopImmediatePropagation();
+ scheduleCaptureDraft();const action=button.dataset.timeAction;
+ if(action==='toggle'){scheduleEditing=!scheduleEditing;if(scheduleEditing&&!scheduleDraft)scheduleDraft={priceTimes:[...(autoStatus?.settings?.priceTimes||['02:00','08:00','20:00'])],salesTimes:[...(autoStatus?.settings?.salesTimes||['09:00','20:00'])]};autoTaskList();return;}
+ if(!maintenance||LOCAL_FROZEN||scheduleSaving)return;
+ if(action==='add'){scheduleDraft[button.dataset.source+'Times'].push('12:00');$('pw-schedule-editor-host').innerHTML='';autoTaskList();return;}
+ if(action==='remove'){const list=scheduleDraft[button.dataset.source+'Times'];if(list.length>1)list.splice(Number(button.dataset.index),1);$('pw-schedule-editor-host').innerHTML='';autoTaskList();return;}
+ if(action!=='save')return;
+ try{
+  if(!autoStatus?.features?.includes('separate-schedules'))throw Error('请先更新采集组件。');
+  for(const list of Object.values(scheduleDraft))if(!list.length||list.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw Error('请填写有效的采集时间。');
+  scheduleSaving=true;scheduleMessage='';autoTaskList();autoStatus=await autoRequest('settings',scheduleDraft);
+  scheduleDraft={priceTimes:[...autoStatus.settings.priceTimes],salesTimes:[...autoStatus.settings.salesTimes]};
+  scheduleMessage=autoStatus.schedule.installed?'已保存，电脑定时已更新':'已保存，请启用每日定时';
+ }catch(error){scheduleMessage=error.message;}finally{scheduleSaving=false;const host=$('pw-schedule-editor-host');if(host)host.innerHTML='';autoTaskList();}
+},true);
+
+// Keep the original metric/detail/activity nodes and their click handlers.
+const overviewHost=$('pw-overview'),overviewSales=document.createElement('div'),overviewAlerts=document.createElement('section'),overviewActivity=root.querySelector('.pw-activity-panel');
+overviewHost.replaceChildren();overviewSales.className='pw-overview-sales';overviewAlerts.className='pw-overview-alerts';
+overviewHost.append(overviewSales,$('pw-metrics'),$('pw-metric-detail'),overviewAlerts,overviewActivity);
+root.querySelectorAll('[data-x-tab="activity"]').forEach(b=>b.remove());
+const compactOverviewMetrics=renderMetrics;
+renderMetrics=function(...args){
+ const result=compactOverviewMetrics(...args),host=$('pw-metrics'),s=currentStats;
+ host.querySelectorAll('[data-sales-detail]').forEach(b=>b.remove());host.dataset.hasAsp='false';
+ for(const button of host.querySelectorAll('[data-metric]')){
+  const id=button.dataset.metric,foot=button.querySelector('.pw-metric-foot');
+  button.title=button.textContent.replace(/\s+/g,' ').trim();
+  if(id==='list'){button.querySelector('.pw-metric-label').textContent='有效参考价 · List';foot.textContent=s.matches.length+' / 9 天';}
+  else if(id==='was'){button.querySelector('.pw-metric-label').textContent='Was Price · 90天中位数';foot.textContent=wasPriceDateLabel();button.querySelectorAll('.pw-was-source-dates,.pw-was-policy-note').forEach(x=>x.remove());}
+  else{foot.textContent=['low30','low60'].includes(id)&&s[id==='low30'?'majorExcluded30':'majorExcluded60']?.length?'已排除大促 · 查看依据':dateShort(addDays(s.anchor,id==='low60'?-59:-29))+'–'+dateShort(s.anchor);}
+ }
+ return result;
+};
+renderSalesOverview=function(){
+ const host=$('pw-overview');host.hidden=state.page!=='overview';overviewActivity.hidden=false;
+ const entry=root.querySelector('[data-auto="open"]');if(entry)entry.hidden=state.page!=='schedule';
+ if(host.hidden)return;
+ const s=salesSummary(),days=dailySeries(),last=days.filter(d=>d.price&&recordStatus(d.price)==='actual'&&parseMoney(d.price.price)!==null).at(-1)?.price;
+ const cards=[['销量',s.units===null?'—':s.units+' 件','units'],['销售额',salesMoney(s.sales),'sales'],['ASP',salesMoney(s.asp),'asp'],['末次成交 / 券后价',salesMoney(parseMoney(last?.price)),'last']];
+ overviewSales.innerHTML=cards.map(([label,value,key])=>`<button type="button" class="pw-overview-sale" data-sales-detail data-overview-kpi="${key}" title="${key==='last'&&last?escapeHtml(last.date+' · '+activityLabel(last)):'查看取数依据'}"><span>${label}</span><strong>${escapeHtml(String(value))}</strong></button>`).join('');
+ const alerts=operatingAlerts();overviewAlerts.innerHTML=`<div class="pw-overview-alert-head"><h3>待处理提醒</h3>${alerts.length?'<span>'+alerts.length+'项</span>':'<span class="pw-good">暂无待处理项</span>'}</div><div class="pw-overview-alert-grid">${alerts.map(a=>`<button data-sales-go="${a.to}" ${a.id?`data-id="${escapeHtml(a.id)}"`:''} title="${escapeHtml(a.text)}"><b>${escapeHtml(a.title)}</b><span aria-hidden="true">↗</span></button>`).join('')}</div>`;
+ // The activity panel remains one shared instance, always aligned with filters.
+ renderActivityOverview(overviewDailyRows());
 };
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
@@ -6219,4 +6281,46 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace .pw-draft-timing li{padding:4px 0}
 #ad600s-price-workspace .pw-draft-timing [data-timing-kind=good]{color:#42725b}
 #ad600s-price-workspace .pw-draft-timing [data-timing-kind=warn]{color:#a0474f;font-weight:600}
-</style></body></html>
+</style><style id="pw-overview-schedule-20261211">
+#ad600s-price-workspace #pw-overview{display:flex;flex-direction:column;gap:10px}
+#ad600s-price-workspace .pw-overview-sales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#ad600s-price-workspace .pw-overview-sale{border:1px solid var(--pw-line);background:var(--pw-surface);border-radius:9px;padding:11px 14px;text-align:left;display:grid;gap:3px;min-width:0}
+#ad600s-price-workspace .pw-overview-sale>span{color:var(--pw-muted);font-size:13px}
+#ad600s-price-workspace .pw-overview-sale>strong{font-size:25px;line-height:1.3;font-weight:650;letter-spacing:-.4px}
+#ad600s-price-workspace .pw-overview-sale:hover{border-color:var(--pw-blue)}
+#ad600s-price-workspace #pw-overview #pw-metrics{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:0}
+#ad600s-price-workspace #pw-overview .pw-metric{padding:10px 13px;min-height:0;grid-column:auto}
+#ad600s-price-workspace #pw-overview .pw-metric-label{font-size:13px;min-height:20px;line-height:1.4}
+#ad600s-price-workspace #pw-overview .pw-metric-value{font-size:23px;font-weight:650;line-height:1.35;letter-spacing:-.4px}
+#ad600s-price-workspace #pw-overview .pw-metric-foot{font-size:12px;line-height:1.4;margin-top:2px;min-height:17px}
+#ad600s-price-workspace #pw-overview .pw-detail{margin:0}
+#ad600s-price-workspace .pw-overview-alerts{padding:9px 12px;border:1px solid var(--pw-line);border-radius:9px;background:var(--pw-surface)}
+#ad600s-price-workspace .pw-overview-alert-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#ad600s-price-workspace .pw-overview-alert-head h3{font-size:14px;font-weight:650}
+#ad600s-price-workspace .pw-overview-alert-head>span{font-size:12px;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-overview-alert-grid{display:flex;flex-wrap:wrap;gap:7px}
+#ad600s-price-workspace .pw-overview-alert-grid>button{padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:18px;border:1px solid var(--pw-line);border-radius:6px;background:var(--pw-bg);text-align:left;font-size:13px;max-width:100%}
+#ad600s-price-workspace .pw-overview-alert-grid>button:hover{border-color:var(--pw-blue);color:var(--pw-blue)}
+#ad600s-price-workspace .pw-overview-alert-grid b{overflow-wrap:anywhere}
+#ad600s-price-workspace #pw-overview .pw-activity-panel{margin:0}
+#ad600s-price-workspace #pw-overview .pw-activity-panel .pw-panel-head{padding:12px 15px 7px}
+#ad600s-price-workspace #pw-overview .pw-activity-panel h2{font-size:17px}
+#ad600s-price-workspace #pw-overview .pw-activity-totals{padding:0 15px 6px}
+#ad600s-price-workspace #pw-overview .pw-activity-overview{max-height:310px;padding:0 15px 8px}
+#ad600s-price-workspace #pw-overview .pw-campaign-row{padding-top:8px;padding-bottom:8px;min-height:58px}
+#ad600s-price-workspace .pw-schedule-brief{font-size:12px;line-height:1.5;flex:1;min-width:200px}
+#ad600s-price-workspace .pw-time-editor{padding:9px 11px;margin:6px 0 10px;border:1px solid var(--pw-line);border-radius:7px;background:var(--pw-bg)}
+#ad600s-price-workspace .pw-time-source{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:7px;font-size:13px}
+#ad600s-price-workspace .pw-time-source>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#ad600s-price-workspace #pw-auto-dialog label.pw-time-chip{display:inline-flex;flex-direction:row;align-items:center;gap:4px}
+#ad600s-price-workspace .pw-time-chip input{width:110px;padding:4px 6px;font-size:14px}
+#ad600s-price-workspace .pw-time-chip button{padding:4px;font-size:17px}
+#ad600s-price-workspace .pw-time-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:12px}
+#ad600s-price-workspace .pw-time-message{overflow-wrap:anywhere}
+#ad600s-price-workspace .pw-next-source{display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:12px;line-height:1.7}
+#ad600s-price-workspace .pw-next-source>b{color:var(--pw-muted);font-weight:400}
+@media(max-width:1100px){#ad600s-price-workspace #pw-overview #pw-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){#ad600s-price-workspace .pw-overview-sales{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace #pw-overview #pw-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#ad600s-price-workspace .pw-overview-sale>strong{font-size:22px}#ad600s-price-workspace #pw-overview .pw-metric-value{font-size:21px}#ad600s-price-workspace .pw-overview-alert-grid>button{flex:1 1 160px}#ad600s-price-workspace .pw-time-source{grid-template-columns:1fr;gap:4px}#ad600s-price-workspace .pw-global-filters>.pw-sales-selection{flex:1 1 100%;width:100%;max-width:100%;min-width:0}#ad600s-price-workspace .pw-sales-asin-label input{width:100%}}
+</style>
+
+</body></html>

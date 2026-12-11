@@ -17,7 +17,8 @@ from evidence import snapshot_image_path
 from sales import normalize_sales, merge_sales, business_today
 
 BEIJING = timezone(timedelta(hours=8))
-SLOTS = ("20:00",)
+PRICE_TIMES = ("02:00", "08:00", "20:00")
+SALES_TIMES = ("09:00", "20:00")
 SITES = {"US": {"domain": "www.amazon.com", "timezone": "America/Los_Angeles", "currency": "USD"}}
 ASIN = re.compile(r"^[A-Z0-9]{10}$")
 
@@ -28,6 +29,13 @@ def now():
 
 def stamp():
     return now().isoformat()
+
+
+def schedule_times(value):
+    if not isinstance(value, (list, tuple)) or not 1 <= len(value) <= 8 or any(
+            not isinstance(t, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", t) for t in value):
+        raise ValueError("每种采集请设置1至8个时间，格式为时:分（00:00–23:59）。")
+    return sorted(set(value))
 
 
 def money(value):
@@ -253,6 +261,11 @@ class Automation:
         for job in self.list_json("auto_jobs"):
             if job["status"] in ("queued", "running"):
                 self.update_job(job["id"], status="failed", stage="上次执行被中断，请重试", finishedAt=stamp())
+        settings = self.config()
+        if settings.get('scheduleVersion') != 2:
+            settings.update(scheduleVersion=2, priceEffectiveAt=stamp(), salesEffectiveAt=stamp())
+            self.put('auto_config', 'settings', settings)
+        self.write_schedule_times(settings)
 
     def list_json(self, table):
         assert table in ("auto_tasks", "auto_jobs")
@@ -269,8 +282,45 @@ class Automation:
             row = conn.execute("SELECT payload FROM auto_config WHERE id='settings'").fetchone()
         traffic_profile = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'TOPDON-TrafficSync' / 'EdgeProfile'
         defaults = {"downloadDir": "", "browser": "msedge", "loginUrl": "https://erp.topdon.com.cn/erp/#/wel/index",
-                    "browserProfile": str(traffic_profile) if traffic_profile.is_dir() else "", "browserExecutable": ""}
+                    "browserProfile": str(traffic_profile) if traffic_profile.is_dir() else "", "browserExecutable": "",
+                    "priceTimes": list(PRICE_TIMES), "salesTimes": list(SALES_TIMES)}
         return {**defaults, **(json.loads(row[0]) if row else {})}
+
+    def write_schedule_times(self, settings):
+        payload = {key: schedule_times(settings[key]) for key in ('priceTimes', 'salesTimes')}
+        payload['times'] = sorted(set(payload['priceTimes'] + payload['salesTimes']))
+        target = self.directory / 'schedule-times.json'
+        temporary = target.with_suffix('.tmp')
+        temporary.write_text(json.dumps(payload), encoding='utf-8')
+        temporary.replace(target)
+
+    def register_schedule(self):
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                                 str(self.root / 'register_schedule.ps1'), '-Root', str(self.root),
+                                 '-DataDir', str(self.directory)], capture_output=True, text=True, timeout=45,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if result.returncode:
+            raise ValueError('Windows定时任务更新失败：' + (result.stderr or result.stdout)[-400:])
+
+    def save_schedule(self, previous, settings):
+        changed = False
+        for source in ('price', 'sales'):
+            key = source + 'Times'
+            settings[key] = schedule_times(settings[key])
+            if settings[key] != previous[key]:
+                settings[source + 'EffectiveAt'] = stamp()
+                changed = True
+        if changed:
+            self.write_schedule_times(settings)
+            try:
+                schedule_file = self.directory / 'schedule-status.json'
+                installed = json.loads(schedule_file.read_text(encoding='utf-8-sig')).get('installed') if schedule_file.exists() else False
+                if installed:
+                    self.register_schedule()
+            except Exception:
+                self.write_schedule_times(previous)
+                raise
+        self.put('auto_config', 'settings', settings)
 
     def get_job(self, job_id):
         if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
@@ -611,11 +661,15 @@ class Automation:
     def status(self):
         tasks = [t for t in self.list_json("auto_tasks") if not t.get("deleted")]
         instant = now().astimezone(BEIJING)
-        candidates = [datetime.combine(instant.date() + timedelta(days=d), datetime.strptime(t, "%H:%M").time(), BEIJING)
-                      for d in (0, 1) for t in SLOTS]
-        next_time = min(t for t in candidates if t > instant).isoformat()
+        settings = self.config()
+        def next_time(times):
+            return min(datetime.combine(instant.date() + timedelta(days=d), datetime.strptime(t, '%H:%M').time(), BEIJING)
+                       for d in (0, 1) for t in times
+                       if datetime.combine(instant.date() + timedelta(days=d), datetime.strptime(t, '%H:%M').time(), BEIJING) > instant).isoformat()
         for task in tasks:
-            task["nextRunAt"] = next_time if task["enabled"] else None
+            task['nextPriceRunAt'] = next_time(settings['priceTimes']) if task['enabled'] else None
+            task['nextSalesRunAt'] = next_time(settings['salesTimes']) if task['enabled'] and task.get('salesEnabled') else None
+            task['nextRunAt'] = min(filter(None, (task['nextPriceRunAt'], task['nextSalesRunAt'])), default=None)
             task["url"] = "https://" + SITES[task["site"]]["domain"] + "/dp/" + task["asin"]
         jobs = sorted(self.list_json("auto_jobs"), key=lambda j: j["createdAt"], reverse=True)[:20]
         jobs = [{k: v for k, v in j.items() if k not in ("captures", "preview")} for j in jobs]
@@ -628,47 +682,41 @@ class Automation:
             login = conn.execute("SELECT payload FROM auto_config WHERE id='loginStatus'").fetchone()
             sales_login=conn.execute("SELECT payload FROM auto_config WHERE id='salesLoginStatus'").fetchone()
         return {"tasks": tasks, "jobs": jobs, "settings": self.config(), 'loginStatus': json.loads(login[0]) if login else None,
-                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync'],
+                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync','separate-schedules'],
                 'salesLoginStatus':json.loads(sales_login[0]) if sales_login else None,
                 'defaultDownloadPath': str(default_downloads(self.config())), "downloadPath": self.config().get("downloadDir") or str(default_downloads(self.config())),
-                "schedule": schedule, "timezone": "Asia/Shanghai", "times": SLOTS, "databaseRevision": self.db.load()["revision"]}
+                "schedule": schedule, "timezone": "Asia/Shanghai", "times": sorted(set(settings['priceTimes'] + settings['salesTimes'])),
+                "priceTimes": settings['priceTimes'], "salesTimes": settings['salesTimes'], "databaseRevision": self.db.load()["revision"]}
 
     def run_due(self):
         """One catch-up per target; never fabricate missed-slot captures."""
         instant = now().astimezone(BEIJING)
-        available = [s for s in SLOTS if s <= instant.strftime("%H:%M")]
-        if not available:
-            return []
-        slot = available[-1]
-        started = []
-        due = datetime.fromisoformat(instant.date().isoformat() + 'T' + slot + ':00+08:00')
-        for task in self.list_json("auto_tasks"):
-            if task.get("deleted") or not task.get("enabled"):
-                continue
-            key = task["id"] + ":" + instant.date().isoformat() + ":" + slot
-            due = datetime.fromisoformat(instant.date().isoformat() + "T" + slot + ":00+08:00")
-            if datetime.fromisoformat(task["createdAt"]) > due:
-                continue
-            with self.db.lock, self.db.connect() as conn:
-                if conn.execute("SELECT 1 FROM auto_slots WHERE id=?", (key,)).fetchone():
+        settings = self.config()
+        with self.db.lock:
+            if any(j['status'] in ('queued', 'running') for j in self.list_json('auto_jobs')):
+                return []
+            for source, kind, prefix in [('price', 'capture', ''), ('sales', 'sales-daily', 'sales:')]:
+                available = [s for s in settings[source + 'Times'] if s <= instant.strftime('%H:%M')]
+                if not available:
                     continue
-            if any(j["status"] in ("queued", "running") for j in self.list_json("auto_jobs")):
-                break
-            job = self.start("capture", task, task["id"], slot)
-            with self.db.connect() as conn:
-                conn.execute("INSERT OR IGNORE INTO auto_slots VALUES(?,?)", (key, stamp()))
-            started.append(job["id"])
-        if not started and not any(j['status'] in ('queued','running') for j in self.list_json('auto_jobs')):
-            for task in self.list_json('auto_tasks'):
-                if task.get('deleted') or not task.get('enabled') or not task.get('salesEnabled'):continue
-                if datetime.fromisoformat(task['createdAt'])>due:continue
-                key='sales:'+task['id']+':'+instant.date().isoformat()+':'+slot
-                with self.db.connect() as conn:
-                    if conn.execute('SELECT 1 FROM auto_slots WHERE id=?',(key,)).fetchone():continue
-                job=self.start('sales-daily',task,task['id'],slot)
-                with self.db.connect() as conn:conn.execute('INSERT OR IGNORE INTO auto_slots VALUES(?,?)',(key,stamp()))
-                started.append(job['id']);break
-        return started
+                slot = available[-1]
+                due = datetime.fromisoformat(instant.date().isoformat() + 'T' + slot + ':00+08:00')
+                if datetime.fromisoformat(settings[source + 'EffectiveAt']) > due:
+                    continue
+                for task in self.list_json('auto_tasks'):
+                    if task.get('deleted') or not task.get('enabled') or source == 'sales' and not task.get('salesEnabled'):
+                        continue
+                    if datetime.fromisoformat(task['createdAt']) > due:
+                        continue
+                    key = prefix + task['id'] + ':' + instant.date().isoformat() + ':' + slot
+                    with self.db.connect() as conn:
+                        if conn.execute('SELECT 1 FROM auto_slots WHERE id=?', (key,)).fetchone():
+                            continue
+                    job = self.start(kind, task, task['id'], slot)
+                    with self.db.connect() as conn:
+                        conn.execute('INSERT OR IGNORE INTO auto_slots VALUES(?,?)', (key, stamp()))
+                    return [job['id']]
+        return []
 
     def dispatch(self, route, data):
         if route == "status":
@@ -676,6 +724,9 @@ class Automation:
         if route == "settings":
             previous = self.config()
             settings = {**self.config(), **{k: str(data[k]).strip() for k in ('downloadDir', 'browser', 'loginUrl', 'browserProfile', 'browserExecutable') if k in data}}
+            for key in ('priceTimes', 'salesTimes'):
+                if key in data:
+                    settings[key] = schedule_times(data[key])
             path = settings.get("downloadDir", "")
             if path and (not Path(path).is_absolute() or len(path) > 240):
                 raise ValueError("请填写完整的本机下载目录，或留空使用下载文件夹。")
@@ -695,7 +746,7 @@ class Automation:
                 raise ValueError('未找到该浏览器配置目录，请检查路径。')
             if settings.get('browser') == 'custom' and not Path(settings.get('browserExecutable', '')).is_file():
                 raise ValueError('未找到自定义浏览器程序，请选择浏览器exe完整路径。')
-            self.put("auto_config", "settings", settings)
+            self.save_schedule(previous, settings)
             if any(previous.get(k) != settings.get(k) for k in ('browser', 'browserProfile', 'loginUrl', 'browserExecutable')):
                 self.put('auto_config', 'loginStatus', {'status': 'unknown', 'checkedAt': stamp(), 'message': '设置已更改，请重新检查'})
             return self.status()
