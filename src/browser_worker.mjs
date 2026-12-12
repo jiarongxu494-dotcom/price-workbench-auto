@@ -38,6 +38,36 @@ export function readOfferDom(){
   const primeSelectors=['#primeExclusivePricing_feature_div','#primePrice_feature_div','#primeExclusivePrice','#priceToPayPrime_feature_div','#apex_desktop .primeExclusivePrice'];
   const priceRoots=[...new Set([...primeSelectors,'#corePrice_feature_div','#corePriceDisplay_desktop_feature_div','#corePrice_desktop'].flatMap(s=>[...document.querySelectorAll(s)]))].filter(visible);
   const primeIcon=priceRoots.some(root=>[...root.querySelectorAll('.a-icon-prime,img[alt*="Prime"],img[alt*="prime"],[aria-label*="Prime"],[aria-label*="prime"]')].some(visible));
+  // A generic crossed-out Was/Typical price is not evidence of a List Price.
+  const referenceRoots=texts(['#corePrice_feature_div','#corePriceDisplay_desktop_feature_div','#corePrice_desktop','#apex_desktop .basisPrice']);
+  const crossed=[...new Set(['#corePrice_feature_div','#corePriceDisplay_desktop_feature_div','#corePrice_desktop','#apex_desktop .basisPrice'].flatMap(s=>[...document.querySelectorAll(s+' .a-text-price,'+s+' [data-a-strike="true"]')]))].filter(visible);
+  let listPriceDisplay={status:referenceRoots.length?'missing':'unconfirmed',text:'',amountText:'',label:'List Price'};
+  for(const node of crossed){
+    let context=node;
+    for(let level=0;context&&level<4;level++,context=context.parentElement){
+      const label=rendered(context);
+      if(!/\blist\s*price\b|\bwas\s*:|\btypical\s*price\b|\bRRP\b|\bMSRP\b/i.test(label))continue;
+      if(/\blist\s*price\b/i.test(label)){
+        const amountText=(node.querySelector('.a-offscreen')?.textContent||node.textContent||'').replace(/\s+/g,' ').trim();
+        if(/\d/.test(amountText))listPriceDisplay={status:'present',text:label.slice(0,500),amountText,label:'List Price'};
+      }
+      break;
+    }
+    if(listPriceDisplay.status==='present')break;
+  }
+  // Read the Buy Box seller, never Ships from, the brand or other sellers.
+  const sellerLink=['#merchantInfoFeature_feature_div #sellerProfileTriggerId','#tabular-buybox #sellerProfileTriggerId','#buybox #sellerProfileTriggerId','#sellerProfileTriggerId'].map(s=>[...document.querySelectorAll(s)].find(visible)).find(Boolean);
+  let sellerName=sellerLink?rendered(sellerLink):'',sellerSource=sellerName?'Sold by link':'';
+  if(!sellerName){
+    for(const row of document.querySelectorAll('#tabular-buybox .tabular-buybox-container > .a-row,#tabular-buybox .tabular-buybox-text[tabular-attribute-name],#merchantInfoFeature_feature_div .offer-display-feature-text')){
+      if(!visible(row))continue;
+      const name=row.getAttribute('tabular-attribute-name')||row.getAttribute('offer-display-feature-name')||'',value=rendered(row);
+      if(/^sold\s*by$/i.test(name)){sellerName=value.replace(/^sold\s*by\s*/i,'').trim();sellerSource='Sold by row';break;}
+      if(/^sold\s*by\s+/i.test(value)){sellerName=value.replace(/^sold\s*by\s*/i,'').trim();sellerSource='Sold by row';break;}
+    }
+  }
+  if(!sellerName){const old=text(['#merchant-info']),match=old.match(/(?:sold by|ships from and sold by)\s+(.+?)(?=\s+(?:and\s+fulfilled|returns|customer service)|\.\s*(?:for|learn|read)|$)/i);if(match){sellerName=match[1].replace(/\.$/,'').trim();sellerSource='Sold by message';}}
+  let sellerId='';try{sellerId=new URL(sellerLink?.href||location.href,location.href).searchParams.get('seller')||new URL(sellerLink?.href||location.href,location.href).searchParams.get('me')||'';}catch{}
   return {actualAsin:attr('input#ASIN','value')||location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1],
     offer:price(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_desktop .a-price:not(.a-text-price) .a-offscreen','#apex_desktop .a-price:not(.a-text-price) .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
     strike:price(['#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen','#corePrice_feature_div .a-text-price .a-offscreen','#corePrice_desktop .a-text-price .a-offscreen','#apex_desktop .basisPrice .a-offscreen']),
@@ -49,7 +79,7 @@ export function readOfferDom(){
     primeOffer:price(primeSelectors.map(s=>s+' .a-price .a-offscreen')),
     delivery:text(['#glow-ingress-line2']),title:text(['#productTitle']),
     ranksText:[...document.querySelectorAll('#detailBulletsWrapper_feature_div li,#productDetails_detailBullets_sections1 tr,#productDetails_techSpec_section_2 tr')].filter(e=>/Best Sellers Rank/i.test(e.innerText||'')).map(rendered).join('\n'),
-    merchant:text(['#sellerProfileTriggerId','#merchant-info']),url:location.href};
+    merchant:sellerName,sellerObservation:{status:sellerName?'observed':'unconfirmed',name:sellerName,sellerId,source:sellerSource},listPriceDisplay,url:location.href};
 }
 export function resolvePromotion(raw,{referenceListPrice=null}={}){
   const strike=dollars(raw.strike),badge=String(raw.badge||''),prime=String(raw.primeText||''),codeText=String(raw.codeText||'').trim();
@@ -86,9 +116,12 @@ export function resolvePromotion(raw,{referenceListPrice=null}={}){
     else type='刷参考价';
   }
   return {list:strike>0?strike:offer,offerPrice:offer,price,eventPrice:detectedActivities.length?price:null,
+    listPriceDisplay:raw.listPriceDisplay?{...raw.listPriceDisplay,value:dollars(raw.listPriceDisplay.amountText)}:{status:'unconfirmed',value:null},
+    sellerObservation:raw.sellerObservation||{status:raw.merchant?'observed':'unconfirmed',name:String(raw.merchant||''),sellerId:''},
+    referenceMaintenance:!primary&&matches,
     type,event:type==='平销'?'':type,coupon,code,detectedActivities,
     activityEvidence:{badge,couponText:String(raw.couponText||''),codeText,countdownText:countdown,primeText:prime,primeIcon:raw.primeIcon===true,referenceListPrice:reference>0?reference:null},
-    activityWarnings:warnings,priceBasis,needsReview:warnings.length>0,activityNeedsReview:warnings.length>0,captureRuleVersion:'2026.12.10-r1'};
+    activityWarnings:warnings,priceBasis,needsReview:warnings.length>0,activityNeedsReview:warnings.length>0,captureRuleVersion:'2026.12.12-offer-health-r1'};
 }
 export function verification(url,text){return /\/ap\/(signin|register)|\/signin/i.test(url)?'页面需要登录':/validatecaptcha|\/checkpoint\//i.test(url)||/enter the characters|type the characters|not a robot|robot check|check the box to continue|I am human/i.test(text)?'页面需要人工验证':null;}
 
