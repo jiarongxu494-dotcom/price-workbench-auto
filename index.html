@@ -5543,6 +5543,96 @@ document.addEventListener('click',event=>{
  Object.assign(state,{page:'schedule',scheduleTab:'records',view:'table',status:'actual',activityFilter:'all',pageIndex:0});renderAll();$('pw-records').scrollIntoView({block:'nearest'});
 },true);
 
+(() => {
+  // Migrate old saved UI state: the merged page always opens on 价格排期.
+  const legacyOverview = state.page === 'overview' || !['schedule','reference','planner','calculator','compare'].includes(state.page);
+  if (legacyOverview) {
+    state.page = 'schedule';
+    // The old overview view often saved “仅计划”, which makes sales cards look empty.
+    // Start the merged page with the complete current-month scope; later user choices persist.
+    if (state.status === 'plan' || state.status === 'pending') state.status = 'all';
+    if (state.rangePreset === 'quick-today' || state.month === 'custom') {
+      const month = salesToday().slice(0, 7);
+      state.rangePreset = 'quick-this';
+      state.month = month;
+      state.start = month + '-01';
+      const next = month.slice(0, 4) + '-' + String(Number(month.slice(5, 7)) + 1).padStart(2, '0') + '-01';
+      state.end = addDays(next, -1);
+    }
+  }
+
+  // Include every future activity that has a filing deadline until it is confirmed.
+  compactSubmissionItems = function () {
+    const today = salesToday();
+    return compactPlanGroups()
+      .map(group => compactSubmissionInfo(group, today))
+      .filter(item => item && item.group.end >= today && !item.confirmed)
+      .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.group.start.localeCompare(b.group.start));
+  };
+
+  function rowDateForAlert(alert, days) {
+    if (alert.id) {
+      const row = allRows().find(item => item.id === alert.id);
+      if (row?.date) return row.date;
+    }
+    const match = String(alert.title || '') .match(/20\d{2}[/-]\d{1,2}[/-]\d{1,2}/);
+    if (match) return match[0].replaceAll('/', '-');
+    if (alert.to === 'missing-sales') return days.find(day => day.missingSales)?.date || currentRange().start;
+    if (alert.to === 'missing-prices' || alert.to === 'price') return days.find(day => day.missingPrice)?.date || currentRange().start;
+    if (alert.to === 'mismatch-list') return days.find(day => day.price?.planMismatch)?.date || currentRange().start;
+    if (alert.to === 'review-list') return days.find(day => dailyReviewReason(day.price))?.date || currentRange().start;
+    return '9999-12-31';
+  }
+
+  function renderSortedPendingAlerts() {
+    const days = dailySeries();
+    const alerts = operatingAlerts().map(alert => ({ ...alert, _date: rowDateForAlert(alert, days), _kind: 'alert' }));
+    const submissions = compactSubmissionItems().map(item => ({ ...item, _date: item.date, _kind: 'submission' }));
+    const items = [...alerts, ...submissions].sort((a, b) => a._date.localeCompare(b._date) || (a._kind === 'submission' ? -1 : 1));
+    overviewAlerts.innerHTML = `<div class="pw-overview-alert-head"><h3>待处理提醒</h3><span class="${items.length ? '' : 'pw-good'}">${items.length ? items.length + '项' : '暂无待处理项'}</span></div><div class="pw-overview-alert-grid">${items.map(item => item._kind === 'submission'
+      ? `<button class="pw-submission-reminder ${item.overdue ? 'pw-exception' : ''}" data-submission-open="${escapeHtml(item.key)}" title="${escapeHtml(item.group.start + '—' + item.group.end + ' · ' + item.group.asin)}"><b>${item.overdue ? '已逾期 · ' : ''}${escapeHtml(item.label)}</b><span>${dateShort(item.group.start)}开始 ↗</span></button>`
+      : `<button class="pw-exception" data-sales-go="${item.to}" ${item.id ? `data-id="${escapeHtml(item.id)}"` : ''} title="${escapeHtml(item.text || '')}"><b>${escapeHtml(item.title)}</b><span>${escapeHtml(item.text || '')} ↗</span></button>`
+    ).join('')}</div>`;
+  }
+
+  const previousPolishedOverview = renderSalesOverview;
+  renderSalesOverview = function (...args) {
+    const result = previousPolishedOverview(...args);
+    if (state.page !== 'schedule' && state.page !== 'overview') return result;
+    renderSortedPendingAlerts();
+    const summary = salesSummary();
+    const days = dailySeries();
+    const actualPrice = days.some(day => day.price && recordStatus(day.price) === 'actual' && parseMoney(day.price.price) !== null);
+    const empty = {
+      units: [summary.units === null, '暂无销量', '当前范围无实际销量'],
+      sales: [summary.sales === null, '暂无销售额', '当前范围无实际销售额'],
+      asp: [summary.asp === null, '暂无 ASP', '需要销量和销售额'],
+      last: [!actualPrice, '暂无实际价格', '所选日期无实际价格记录']
+    };
+    for (const button of overviewSales.querySelectorAll('[data-overview-kpi]')) {
+      const item = empty[button.dataset.overviewKpi];
+      if (!item) continue;
+      button.classList.toggle('pw-overview-no-data', item[0]);
+      let note = button.querySelector('.pw-overview-empty-note');
+      if (!note) { note = document.createElement('small'); note.className = 'pw-overview-empty-note'; button.append(note); }
+      note.textContent = item[0] ? item[2] : '';
+      if (item[0]) button.querySelector('strong').textContent = item[1];
+    }
+    return result;
+  };
+
+  // Prevent nested listeners from rendering the complete page twice in one event.
+  const previousRenderAll = renderAll;
+  let renderDepth = 0;
+  renderAll = function (...args) {
+    if (renderDepth) return;
+    renderDepth++;
+    try { return previousRenderAll(...args); } finally { renderDepth--; }
+  };
+
+  // The page is already booted when this patch is evaluated; apply the migration now.
+  if (legacyOverview) { renderAll(); persist(); }
+})();
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
 
@@ -6599,4 +6689,22 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace .pw-daily-issue-text{color:var(--pw-exception-ink)}
 </style>
 
+
+
+
+
+
+<style id="pw-overview-schedule-polish-20261213">#ad600s-price-workspace #pw-overview{display:grid;grid-template-columns:minmax(250px,.3fr) minmax(0,.7fr);grid-template-areas:"metrics metrics" "alerts activity";gap:10px;align-items:start}
+#ad600s-price-workspace #pw-overview>.pw-overview-metric-strip{grid-area:metrics;min-width:0}
+#ad600s-price-workspace #pw-overview>.pw-overview-alerts{grid-area:alerts;min-width:0;max-height:430px;overflow:auto;scrollbar-width:thin}
+#ad600s-price-workspace #pw-overview>.pw-activity-panel{grid-area:activity;min-width:0;min-height:0;height:430px}
+#ad600s-price-workspace #pw-overview .pw-overview-alert-grid{display:grid;grid-template-columns:minmax(0,1fr);max-height:none;overflow:visible}
+#ad600s-price-workspace #pw-overview .pw-overview-alert-grid>button{width:100%;min-width:0;max-width:none}
+#ad600s-price-workspace #pw-overview .pw-submission-reminder:not(.pw-exception){background:var(--pw-blue-soft);border-color:color-mix(in srgb,var(--pw-blue) 35%,var(--pw-line));color:var(--pw-ink)}
+#ad600s-price-workspace #pw-overview .pw-overview-no-data{border-style:dashed;background:color-mix(in srgb,var(--pw-bg) 78%,var(--pw-surface))}
+#ad600s-price-workspace #pw-overview .pw-overview-no-data>strong{font-size:17px;letter-spacing:0;color:var(--pw-muted)}
+#ad600s-price-workspace #pw-overview .pw-overview-empty-note{font-size:11px;line-height:1.3;color:var(--pw-muted);white-space:normal}
+#ad600s-price-workspace #pw-overview .pw-activity-panel,#ad600s-price-workspace #pw-overview>.pw-overview-alerts{contain:layout paint}
+@media(max-width:1049px){#ad600s-price-workspace #pw-overview{grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "alerts" "activity"}#ad600s-price-workspace #pw-overview>.pw-activity-panel{height:auto;max-height:none}#ad600s-price-workspace #pw-overview .pw-activity-overview{max-height:340px}}
+@media(max-width:700px){#ad600s-price-workspace #pw-overview>.pw-overview-alerts{max-height:260px}#ad600s-price-workspace #pw-overview .pw-overview-empty-note{font-size:10px}}</style>
 </body></html>
