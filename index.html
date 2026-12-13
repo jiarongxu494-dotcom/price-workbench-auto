@@ -5556,7 +5556,8 @@ document.addEventListener('click',event=>{
       state.rangePreset = 'quick-this';
       state.month = month;
       state.start = month + '-01';
-      const next = month.slice(0, 4) + '-' + String(Number(month.slice(5, 7)) + 1).padStart(2, '0') + '-01';
+      const [year, monthNumber] = month.split('-').map(Number);
+      const next = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, '0')}-01`;
       state.end = addDays(next, -1);
     }
   }
