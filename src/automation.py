@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from storage import Conflict
 from evidence import snapshot_image_path
 from sales import normalize_sales, merge_sales, business_today
+from price_watch import PriceWatch, inspect as inspect_offer, TIMES as WATCH_TIMES
 
 BEIJING = timezone(timedelta(hours=8))
 PRICE_TIMES = ("02:00", "08:00", "20:00")
@@ -266,6 +267,7 @@ class Automation:
             settings.update(scheduleVersion=2, priceEffectiveAt=stamp(), salesEffectiveAt=stamp())
             self.put('auto_config', 'settings', settings)
         self.write_schedule_times(settings)
+        self.watch = PriceWatch(self)
 
     def list_json(self, table):
         assert table in ("auto_tasks", "auto_jobs")
@@ -288,7 +290,8 @@ class Automation:
 
     def write_schedule_times(self, settings):
         payload = {key: schedule_times(settings[key]) for key in ('priceTimes', 'salesTimes')}
-        payload['times'] = sorted(set(payload['priceTimes'] + payload['salesTimes']))
+        payload['watchTimes'] = WATCH_TIMES if hasattr(self, 'watch') and self.watch.get('settings', {}).get('enabled') else []
+        payload['times'] = sorted(set(payload['priceTimes'] + payload['salesTimes'] + payload['watchTimes']))
         target = self.directory / 'schedule-times.json'
         temporary = target.with_suffix('.tmp')
         temporary.write_text(json.dumps(payload), encoding='utf-8')
@@ -422,7 +425,7 @@ class Automation:
             conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
 
     def start(self, kind, target, task_id=None, slot=None):
-        if kind not in ('capture','import','login','sales-login','sales-import','sales-daily'):
+        if kind not in ('capture','watch','import','login','sales-login','sales-import','sales-daily'):
             raise ValueError('自动化任务类型无效。')
         self.validate_target(target)
         if not self.db.load()["project"]:
@@ -502,7 +505,7 @@ class Automation:
             target = job["target"]
             folder = self.jobs_dir / job_id
             folder.mkdir(exist_ok=True)
-            config = {**self.config(), **target, "kind": job["kind"], "directory": str(self.directory),
+            config = {**self.config(), **target, "kind": 'capture' if job['kind']=='watch' else job["kind"], "directory": str(self.directory),
                       "downloadDir": self.config().get("downloadDir") or str(default_downloads(self.config())),
                       "output": str(folder / "result.json"),
                       "ranges": self.import_ranges(target)}
@@ -560,11 +563,23 @@ class Automation:
                 else:
                     observation = result["observation"]
                     observation["store"] = self.db.load()["project"]["state"].get("products", {}).get(target["asin"], {}).get("store", "")
-                    self.apply_capture(observation, job)
-                    self.update_job(job_id, status="success", stage="已抓取并保存实际价格", progress=100, finishedAt=stamp(), observation=observation)
+                    observation['watchIssues'] = inspect_offer(observation, config.get('referenceListPrice'), observation['store'], self.watch.expectation(target))
+                    if job['kind']=='watch':
+                        observation.update(snapshotJobId=job['id'], capturePurpose='参考价巡检')
+                        self.record_snapshot(observation, slot=job.get('slot'))
+                    else:
+                        self.apply_capture(observation, job)
+                    self.watch.observe(observation)
+                    self.update_job(job_id, status="success", stage="巡检完成，已保存快照" if job['kind']=='watch' else "已抓取并保存实际价格", progress=100, finishedAt=stamp(), observation=observation)
             except Exception as exc:
                 message = str(exc)[:500]
                 self.update_job(job_id, status="failed", stage=message, finishedAt=stamp())
+                if job['kind'] in ('capture','watch'):
+                    self.watch.observe({'asin': target['asin'], 'site':target['site'], 'sourceTime':stamp()}, failure=message)
+                if job['kind']=='watch':
+                    self.record_snapshot({'asin':target['asin'],'site':target['site'],'date':now().astimezone(BEIJING).date().isoformat(),
+                                          'sourceTime':stamp(),'source':'Amazon前台','snapshotJobId':job['id'],'capturePurpose':'参考价巡检'},
+                                         status='failed',error=message,slot=job.get('slot'))
                 if job['kind'] == 'login':
                     self.put('auto_config', 'loginStatus', {'status': 'failed', 'checkedAt': stamp(), 'message': '未连接，请检查钉钉登录'})
                 if job['kind'].startswith('sales-'):
@@ -590,10 +605,12 @@ class Automation:
                         try:
                             task = self.task(job["taskId"])
                             latest = self.get_job(job_id)
-                            if job['kind'].startswith('sales-'):
+                            if job['kind']=='watch':
+                                task.update(watchLastRunAt=latest.get('finishedAt'),watchLastStatus=latest['status'],watchLastMessage=latest['stage'])
+                            elif job['kind'].startswith('sales-'):
                                 task.update(salesLastRunAt=latest.get('finishedAt'),salesLastStatus=latest['status'],salesLastMessage=latest['stage'])
                             else:task.update(lastRunAt=latest.get("finishedAt"), lastStatus=latest["status"], lastMessage=latest["stage"])
-                            if latest["status"] == "success" and not job['kind'].startswith('sales-'):
+                            if latest["status"] == "success" and job['kind']=='capture':
                                 task["lastSuccessAt"] = latest["finishedAt"]
                             self.put("auto_tasks", task["id"], task)
                         except ValueError:
@@ -682,7 +699,8 @@ class Automation:
             login = conn.execute("SELECT payload FROM auto_config WHERE id='loginStatus'").fetchone()
             sales_login=conn.execute("SELECT payload FROM auto_config WHERE id='salesLoginStatus'").fetchone()
         return {"tasks": tasks, "jobs": jobs, "settings": self.config(), 'loginStatus': json.loads(login[0]) if login else None,
-                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync','separate-schedules'],
+                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync','separate-schedules','private-dingtalk-alerts'],
+                'watch':self.watch.status(),
                 'salesLoginStatus':json.loads(sales_login[0]) if sales_login else None,
                 'defaultDownloadPath': str(default_downloads(self.config())), "downloadPath": self.config().get("downloadDir") or str(default_downloads(self.config())),
                 "schedule": schedule, "timezone": "Asia/Shanghai", "times": sorted(set(settings['priceTimes'] + settings['salesTimes'])),
@@ -695,6 +713,9 @@ class Automation:
         with self.db.lock:
             if any(j['status'] in ('queued', 'running') for j in self.list_json('auto_jobs')):
                 return []
+            watch_jobs = self.watch.run_due()
+            if watch_jobs:
+                return watch_jobs
             for source, kind, prefix in [('price', 'capture', ''), ('sales', 'sales-daily', 'sales:')]:
                 available = [s for s in settings[source + 'Times'] if s <= instant.strftime('%H:%M')]
                 if not available:

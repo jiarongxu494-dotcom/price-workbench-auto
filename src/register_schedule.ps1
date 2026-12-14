@@ -7,11 +7,13 @@ $taskEscape = { param($value) [Security.SecurityElement]::Escape($value) }
 $taskDay = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yyyy-MM-dd')
 $taskPriceTimes = @('02:00','08:00','20:00')
 $taskSalesTimes = @('09:00','20:00')
+$taskWatchTimes = @()
 $taskTimesFile = Join-Path $DataDir 'schedule-times.json'
 if (Test-Path -LiteralPath $taskTimesFile) {
     $taskSavedTimes = Get-Content -LiteralPath $taskTimesFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $taskPriceTimes = @($taskSavedTimes.priceTimes)
     $taskSalesTimes = @($taskSavedTimes.salesTimes)
+    if ($taskSavedTimes.PSObject.Properties.Name -contains 'watchTimes') { $taskWatchTimes = @($taskSavedTimes.watchTimes) }
 }
 foreach ($taskSourceTimes in @(@{items=$taskPriceTimes},@{items=$taskSalesTimes})) {
     if ($taskSourceTimes.items.Count -lt 1 -or $taskSourceTimes.items.Count -gt 8) { throw '每种采集需设置1至8个时间。' }
@@ -19,7 +21,8 @@ foreach ($taskSourceTimes in @(@{items=$taskPriceTimes},@{items=$taskSalesTimes}
         if ($taskClock -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { throw '采集时间格式无效。' }
     }
 }
-$taskTimes = @(@($taskPriceTimes + $taskSalesTimes) | Sort-Object -Unique)
+foreach ($taskClock in $taskWatchTimes) { if ($taskClock -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { throw '巡检时间格式无效。' } }
+$taskTimes = @(@($taskPriceTimes + $taskSalesTimes + $taskWatchTimes) | Sort-Object -Unique)
 $taskTriggers = foreach ($taskClock in $taskTimes) {
     '<CalendarTrigger><StartBoundary>' + $taskDay + 'T' + $taskClock + ':00+08:00</StartBoundary><Enabled>true</Enabled><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>'
 }
@@ -36,6 +39,6 @@ $taskXml = @"
 "@
 Register-ScheduledTask -TaskName 'TOPDON-PriceWorkbench-Auto' -Xml $taskXml -Force | Out-Null
 New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
-$taskStatus = @{ installed=$true; taskName='TOPDON-PriceWorkbench-Auto'; timezone='Asia/Shanghai'; times=$taskTimes; priceTimes=$taskPriceTimes; salesTimes=$taskSalesTimes; root=$Root; installedAt=[DateTimeOffset]::Now.ToString('o') }
+$taskStatus = @{ installed=$true; taskName='TOPDON-PriceWorkbench-Auto'; timezone='Asia/Shanghai'; times=$taskTimes; priceTimes=$taskPriceTimes; salesTimes=$taskSalesTimes; watchTimes=$taskWatchTimes; root=$Root; installedAt=[DateTimeOffset]::Now.ToString('o') }
 $taskStatus | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $DataDir 'schedule-status.json') -Encoding UTF8
 Write-Output ('已启用北京时间采集：价格 ' + ($taskPriceTimes -join '、') + '；领星销量 ' + ($taskSalesTimes -join '、'))

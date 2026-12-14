@@ -110,6 +110,7 @@ export function resolvePromotion(raw,{referenceListPrice=null}={}){
   if(isPed){priceBasis+=(priceBasis.includes('Prime')?'':'；Prime会员专享条件');}
   if(!detectedActivities.length&&strike>offer)type='直降';
   const reference=Number(referenceListPrice),matches=Number.isFinite(reference)&&reference>0&&Math.abs(offer-reference)<0.005;
+  if(hasCoupon&&(primary||!matches&&(strike>offer+.005||reference>offer+.005)))warnings.push('折扣价叠加Coupon，请核对优惠叠加');
   if(!primary&&matches){
     if(hasCoupon)type='刷参考价 · 挂 Coupon';
     else if(hasCode)type='刷参考价 · 挂 CODE';

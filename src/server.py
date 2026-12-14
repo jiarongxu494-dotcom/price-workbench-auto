@@ -16,11 +16,21 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.11-overview-r2'
+BUILD = '2026.12.14-watch-r1'
 
 
 class AutoHandler(Handler):
     def do_GET(self):
+        if urlsplit(self.path).path == '/alerts' and self.allowed():
+            page = self.server.root / 'alert-setup.html'
+            raw = page.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'")
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if urlsplit(self.path).path == '/health' and self.allowed():
             return self.reply(200, {'ok': True, 'service': 'price-workbench-auto', 'version': 1,
                                     'build': BUILD, 'root': str(self.server.root), 'pid': os.getpid()})
@@ -28,6 +38,28 @@ class AutoHandler(Handler):
 
     def do_POST(self):
         route = urlsplit(self.path).path
+        if route.startswith('/api/watch/'):
+            try:
+                port = self.server.server_address[1]
+                if (not self.allowed() or self.headers.get('X-Price-Client') != CLIENT
+                        or self.headers.get('Origin') not in (None, f'http://127.0.0.1:{port}', f'http://localhost:{port}')
+                        or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
+                    return self.reply(403, {'ok':False, 'message':'机器人配置仅可在本机通知页面操作。'})
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size < 16384:
+                    raise ValueError('通知请求大小无效。')
+                data = json.loads(self.rfile.read(size))
+                value = self.server.automation.watch.dispatch(route.removeprefix('/api/watch/'), data)
+                if route == '/api/watch/configure':
+                    self.server.automation.write_schedule_times(self.server.automation.config())
+                    saved = self.server.automation.directory / 'schedule-status.json'
+                    if saved.exists() and json.loads(saved.read_text('utf-8-sig')).get('installed'):
+                        self.server.automation.register_schedule()
+                return self.reply(200, {'ok':True,'result':value})
+            except (ValueError, KeyError, TypeError) as exc:
+                return self.reply(400, {'ok':False,'message':str(exc)})
+            except Exception:
+                return self.reply(500, {'ok':False,'message':'本机通知配置失败，请稍后重试。'})
         if not route.startswith('/api/auto/'):
             return super().do_POST()
         try:
@@ -86,6 +118,7 @@ class AutoServer(ThreadingHTTPServer):
         self.stopping = threading.Event()
         self.databases = {'main': Database(directory), 'demo': Database(Path(directory) / 'demo')}
         self.automation = Automation(self.databases['main'], root)
+        self.automation.write_schedule_times(self.automation.config())
         super().__init__(address, AutoHandler)
 
     def background(self):

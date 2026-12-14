@@ -5634,6 +5634,30 @@ document.addEventListener('click',event=>{
   // The page is already booted when this patch is evaluated; apply the migration now.
   if (legacyOverview) { renderAll(); persist(); }
 })();
+// Local robot configuration; no webhook or signing key is ever read by this page.
+if(!LOCAL_FROZEN){
+ const watchLink=document.createElement('button');watchLink.type='button';watchLink.className='pw-button';watchLink.textContent='钉钉提醒 / 巡检';watchLink.id='pw-watch-open';
+ watchLink.onclick=()=>window.open('http://127.0.0.1:8770/alerts','_blank','noopener,noreferrer');
+ const insertWatchLink=()=>{const anchor=root.querySelector('[data-auto="open"]');if(anchor&&!$('pw-watch-open'))anchor.insertAdjacentElement('afterend',watchLink);watchLink.hidden=state.page!=='schedule';};
+ insertWatchLink();
+ const watchRenderAll=renderAll;
+ renderAll=function(...args){const value=watchRenderAll(...args);insertWatchLink();return value;};
+ const watchOperatingAlerts=operatingAlerts;
+ operatingAlerts=function(){const out=watchOperatingAlerts(),watch=autoStatus?.watch;if(!watch)return out;
+  const asin=state.activeAsin,health=watch.health.filter(h=>h.asin===asin&&h.issues.length),failed=watch.events.filter(e=>e.asin===asin&&e.status==='failed');
+  if(health.length)out.unshift({to:'watch-alerts',title:'前台巡检异常 '+health.reduce((s,h)=>s+h.issues.length,0)+' 项',text:health.flatMap(h=>h.issues.map(i=>i.text)).join('；')});
+  if(failed.length)out.unshift({to:'watch-alerts',title:'钉钉通知发送失败',text:failed[0].error||'点击重试'});
+  return out;
+ };
+ document.addEventListener('click',event=>{const b=event.target.closest('[data-sales-go="watch-alerts"]');if(!b)return;event.preventDefault();event.stopImmediatePropagation();window.open('http://127.0.0.1:8770/alerts','_blank','noopener,noreferrer');},true);
+ // A fresh observation needs no page navigation or broad re-render.
+ const watchAutoTaskList=autoTaskList;
+ let watchLastSignature='';
+ autoTaskList=function(...args){const value=watchAutoTaskList(...args);const button=$('pw-watch-open');if(button){const w=autoStatus?.watch,n=w?.health?.filter(h=>h.issues.length).length||0;button.textContent=n?'巡检异常 '+n+' · 钉钉提醒':'钉钉提醒 / 巡检';button.classList.toggle('pw-exception',n>0);button.title=w?(w.enabled?'提醒已启用':'提醒未启用'):'需启动本机组件';const signature=JSON.stringify([w?.health?.map(h=>[h.asin,h.fingerprint]),w?.events?.map(e=>[e.id,e.status])]);if(signature!==watchLastSignature){watchLastSignature=signature;if(typeof compactRenderAlerts==='function')compactRenderAlerts();}}return value;};
+ const watchDailyIssueReasons=dailyIssueReasons;
+ dailyIssueReasons=function(day){return [...new Set([...watchDailyIssueReasons(day),...(day.price?.watchIssues||[]).map(i=>i.text)])];};
+}
+
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
 
