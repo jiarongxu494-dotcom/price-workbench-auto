@@ -34,6 +34,10 @@ export function readOfferDom(){
   const couponParts=texts(['#couponFeature','#coupon_feature_div','#couponBadgeRegularVpc','#couponText','#couponLabelText','[id^="couponText"]','[id^="couponLabelText"]']).filter(t=>/coupon|优惠券/i.test(t));
   const promoParts=texts(['#promoPriceBlockMessage_feature_div','#promotions_feature_div','#redeemPromotion_feature_div','#apex_desktop [id*="promoMessage"]']);
   const labelledCoupons=promoParts.filter(t=>/coupon|优惠券/i.test(t));
+  // The green "Save 21% at checkout" badge is CODE, even outside promoMessage.
+  // Read visible, short labels only; never scan full page text or hidden scripts.
+  const checkoutLabels=[...document.querySelectorAll('#apex_desktop span,#apex_desktop label,#apex_desktop a,#centerCol span,#centerCol label,#centerCol a')]
+    .filter(visible).map(rendered).filter(t=>/^Save\s+(?:\d+(?:\.\d+)?\s*%|\$[\d,.]+)\s+at\s+checkout(?:\s+Terms)?$/i.test(t));
   const badgeParts=texts(['#dealBadge_feature_div','#dealBadgeSupportingText','#apex_desktop .dealBadge','#corePriceDisplay_desktop_feature_div .dealBadge']);
   const primeSelectors=['#primeExclusivePricing_feature_div','#primePrice_feature_div','#primeExclusivePrice','#priceToPayPrime_feature_div','#apex_desktop .primeExclusivePrice'];
   const priceRoots=[...new Set([...primeSelectors,'#corePrice_feature_div','#corePriceDisplay_desktop_feature_div','#corePrice_desktop'].flatMap(s=>[...document.querySelectorAll(s)]))].filter(visible);
@@ -72,7 +76,7 @@ export function readOfferDom(){
     offer:price(['#corePrice_feature_div .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen','#corePrice_desktop .priceToPay .a-offscreen','#apex_desktop .priceToPay .a-offscreen','#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen','#corePrice_desktop .a-price:not(.a-text-price) .a-offscreen','#apex_desktop .a-price:not(.a-text-price) .a-offscreen','#price_inside_buybox','#priceblock_dealprice','#priceblock_ourprice']),
     strike:price(['#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen','#corePrice_feature_div .a-text-price .a-offscreen','#corePrice_desktop .a-text-price .a-offscreen','#apex_desktop .basisPrice .a-offscreen']),
     couponText:[...new Set([...couponParts,...labelledCoupons])].join(' '),
-    codeText:promoParts.filter(t=>/save|code|checkout|促销码|优惠码/i.test(t)&&!/coupon/i.test(t)).join(' '),
+    codeText:[...new Set([...promoParts.filter(t=>/save|code|checkout|促销码|优惠码/i.test(t)&&!/coupon/i.test(t)),...checkoutLabels])].join(' '),
     badge:badgeParts.join(' '),
     countdownText:texts(['#dealExpiryTime','#dealCountdownTimer','#dealTimer','#lightningDealCountdown','[id*="dealCountdown"]','#lightningDeal_feature_div']).join(' '),
     primeText:texts([...primeSelectors,'#corePrice_feature_div [id*="primeExclusive"]','#corePriceDisplay_desktop_feature_div [id*="primeExclusive"]']).join(' '),primeIcon,
@@ -111,6 +115,7 @@ export function resolvePromotion(raw,{referenceListPrice=null}={}){
   if(!detectedActivities.length&&strike>offer)type='直降';
   const reference=Number(referenceListPrice),matches=Number.isFinite(reference)&&reference>0&&Math.abs(offer-reference)<0.005;
   if(hasCoupon&&(primary||!matches&&(strike>offer+.005||reference>offer+.005)))warnings.push('折扣价叠加Coupon，请核对优惠叠加');
+  if(hasCode&&(primary||!matches&&(strike>offer+.005||reference>offer+.005)))warnings.push('折扣价叠加CODE，请核对优惠叠加');
   if(!primary&&matches){
     if(hasCoupon)type='刷参考价 · 挂 Coupon';
     else if(hasCode)type='刷参考价 · 挂 CODE';
@@ -122,7 +127,7 @@ export function resolvePromotion(raw,{referenceListPrice=null}={}){
     referenceMaintenance:!primary&&matches,
     type,event:type==='平销'?'':type,coupon,code,detectedActivities,
     activityEvidence:{badge,couponText:String(raw.couponText||''),codeText,countdownText:countdown,primeText:prime,primeIcon:raw.primeIcon===true,referenceListPrice:reference>0?reference:null},
-    activityWarnings:warnings,priceBasis,needsReview:warnings.length>0,activityNeedsReview:warnings.length>0,captureRuleVersion:'2026.12.12-offer-health-r1'};
+    activityWarnings:warnings,priceBasis,needsReview:warnings.length>0,activityNeedsReview:warnings.length>0,captureRuleVersion:'2026.12.15-code-health-r1'};
 }
 export function verification(url,text){return /\/ap\/(signin|register)|\/signin/i.test(url)?'页面需要登录':/validatecaptcha|\/checkpoint\//i.test(url)||/enter the characters|type the characters|not a robot|robot check|check the box to continue|I am human/i.test(text)?'页面需要人工验证':null;}
 
