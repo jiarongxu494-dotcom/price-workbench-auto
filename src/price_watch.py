@@ -1,4 +1,4 @@
-"""Private DingTalk alerts and two-hour checks. Credentials never enter SQLite."""
+"""Private DingTalk alerts for combined adaptive captures; no credentials in SQLite."""
 import base64
 import ctypes
 import hashlib
@@ -16,9 +16,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
+from shared_monitor import expected_store, store_matches
 
 BJ = timezone(timedelta(hours=8))
-TIMES = [f'{h:02d}:00' for h in range(0, 24, 2)]
 GROUP = '许嘉荣robot'
 
 
@@ -114,7 +114,7 @@ def send_signed(credentials, title, text):
     return {'accepted': True, 'at': utcnow().isoformat()}
 
 
-def inspect(observation, reference=None, store='', expected=None):
+def inspect(observation, reference=None, store='', expected=None, state=None):
     """Use visible offer, never a hidden list/strike as the current offer."""
     offer = number(observation.get('offerPrice'))
     reference = number(reference)
@@ -143,20 +143,23 @@ def inspect(observation, reference=None, store='', expected=None):
         add('list-price-missing', 'List Price 丢失')
     seller = observation.get('sellerObservation') or {}
     name = str(seller.get('name') or '').strip()
-    normalize = lambda s: ' '.join(str(s).split()).casefold()
-    if store and name and normalize(store) != normalize(name):
-        add('buybox-mismatch', f'请确认购物车：售卖店铺 {name}；管理店铺 {store}')
-    elif store and not name:
+    seller_id = str(seller.get('sellerId') or seller.get('id') or '').strip()
+    if store and (name or seller_id) and not store_matches(state or {}, observation.get('site','US'), store, seller):
+        add('buybox-mismatch', f'请确认购物车：售卖店铺 {name or seller_id}；管理店铺 {store}')
+    elif store and not (name or seller_id):
         add('buybox-unconfirmed', '购物车卖家未识别，请核对')
     if expected:
         if number(expected.get('offer')) is not None and offer != number(expected['offer']):
             add('offer-changed', f'挂价变化：预期 {expected["offer"]:.2f}，实际 ' + (f'{offer:.2f}' if offer is not None else '未确认'))
-        if not coupon_present:
+        wanted = set(expected.get('activities') or (['COUPON'] if expected.get('coupon') is not None else []))
+        if 'COUPON' in wanted and not coupon_present:
             add('coupon-missing', '预期 Coupon 未显示')
-        elif coupon.get('status') == 'public_coupon':
+        elif 'COUPON' in wanted and coupon.get('status') == 'public_coupon':
             amount = round(offer - number(coupon.get('price')), 2) if offer is not None and number(coupon.get('price')) is not None else None
             if number(expected.get('coupon')) is not None and amount != number(expected['coupon']):
                 add('coupon-changed', f'Coupon 变化：预期 {expected["coupon"]:.2f}，实际 ' + (f'{amount:.2f}' if amount is not None else '未确认'))
+        if 'CODE' in wanted and not code_present:
+            add('code-missing', '预期 CODE 未显示')
     return issues
 
 
@@ -170,6 +173,11 @@ class PriceWatch:
         with self.db.connect() as c:
             c.execute('CREATE TABLE IF NOT EXISTS watch_state(id TEXT PRIMARY KEY,payload TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS watch_events(id TEXT PRIMARY KEY,payload TEXT NOT NULL)')
+            for identity, payload in c.execute('SELECT id,payload FROM watch_events').fetchall():
+                event = json.loads(payload)
+                if event.get('recovery') and event.get('status') in ('pending','failed'):
+                    event['status'] = 'superseded'
+                    c.execute('UPDATE watch_events SET payload=? WHERE id=?', (json.dumps(event, ensure_ascii=False), identity))
 
     def get(self, key, default=None):
         with self.db.connect() as c:
@@ -237,17 +245,20 @@ class PriceWatch:
         out = []
         for row in rows_of(project):
             plan = row if not actual(row) else row.get('plannedBefore')
-            if not plan or '刷参考价' not in str(plan.get('type', '')) or 'coupon' not in str(plan.get('type', '')).lower():
+            label = str((plan or {}).get('type') or '').upper()
+            if not plan or not ('刷参考价' in label or re.search(r'COUPON|CODE', label)):
                 continue
             asin = row.get('asin')
             product = state.get('products', {}).get(asin, {})
             offer = number(plan.get('offerPrice')) or number(plan.get('list'))
             price = number(plan.get('price'))
-            if not asin or not offer or price is None or price >= offer:
+            if not asin or not offer or price is None:
                 continue
             key = f'plan:{asin}:{row["date"]}'
             out.append({'id': key, 'asin': asin, 'site': product.get('site', 'US'), 'start': row['date'], 'end': row['date'],
-                        'offer': offer, 'coupon': round(offer-price, 2), 'enabled': True, 'source': '价格计划'})
+                        'offer': offer, 'coupon': round(offer-price, 2) if 'COUPON' in label else None,
+                        'activities':re.findall(r'COUPON|CODE', label), 'type':plan.get('type'),
+                        'enabled': True, 'source': '价格计划'})
         return out
 
     def monitors(self):
@@ -281,9 +292,20 @@ class PriceWatch:
         return [m for m in self.monitors() if m['enabled'] and m['asin'] == task['asin'] and m['site'] == task['site'] and m['start'] <= day <= m['end']]
 
     def expectation(self, task):
-        matches = self.active(task)
-        # Manual values deliberately override plans for this ASIN/day.
-        return next((m for m in matches if m['source'] == '手动设置'), matches[0] if matches else None)
+        context = self.auto.current_price_context(task)
+        plan = context.get('plan')
+        # Old manual Coupon monitors remain stored, but a changed CODE plan must
+        # never inherit their Coupon-only expectation.
+        if not plan:
+            return None
+        label = str(plan.get('type') or '').upper()
+        activities = re.findall(r'COUPON|CODE', label)
+        offer = number(plan.get('offerPrice')) or number(plan.get('list'))
+        price = number(plan.get('price'))
+        if not activities and '刷参考价' not in label:
+            return None
+        return {'offer':offer, 'coupon':round(offer-price,2) if 'COUPON' in activities and offer and price else None,
+                'activities':activities, 'type':plan.get('type')}
 
     def status(self):
         settings = self.get('settings', {})
@@ -292,10 +314,15 @@ class PriceWatch:
         with self.db.connect() as c:
             events = [json.loads(r[0]) for r in c.execute('SELECT payload FROM watch_events ORDER BY rowid DESC LIMIT 20')]
             health = [json.loads(r[0]) for r in c.execute("SELECT payload FROM watch_state WHERE id LIKE 'health:%'")]
+        task_items = []
+        for t in tasks:
+            context = self.auto.current_price_context(t)
+            task_items.append({**{k:t.get(k) for k in ('id','asin','site','store','enabled')},
+                               'scene':context['scene'], 'times':context['slots'], 'timezone':context['timezone']})
         return {'configured': self.credentials_path.exists(), 'tested': settings.get('tested', False), 'testedAt': settings.get('testedAt'),
-                'enabled': settings.get('enabled', False), 'group': GROUP, 'times': TIMES, 'monitors': monitors,
-                'tasks': [{k: t.get(k) for k in ('id', 'asin', 'site', 'enabled')} for t in tasks],
-                'activeCount': sum(1 for t in tasks if t.get('enabled') and self.active(t)), 'health': health,
+                'enabled': settings.get('enabled', False), 'group': GROUP, 'times': [], 'monitors': monitors,
+                'tasks':task_items, 'adaptive':True,
+                'activeCount': len({(t['site'],t['asin']) for t in task_items if t.get('enabled') and t['scene'] != 'normal'}), 'health': health,
                 'events': events, 'credentialStorage': 'Windows 当前用户加密文件（不随业务备份导出）'}
 
     def observe(self, observation, failure=None):
@@ -307,9 +334,11 @@ class PriceWatch:
         reference = state.get('productSettings', {}).get(asin, {}).get('listPrice')
         if reference is None and state.get('activeAsin') == asin:
             reference = state.get('listPrice')
-        store = state.get('products', {}).get(asin, {}).get('store', '')
+        day = str(observation.get('businessDate') or observation.get('date') or self.local_day(task))
+        context = self.auto.current_price_context(task)
+        store = observation.get('managementStore') or context.get('store') or expected_store(state, observation, day)
         kind = 'capture' if failure else 'price'
-        issues = [{'code': 'capture-failed', 'text': str(failure)[:300]}] if failure else inspect(observation, reference, store, self.expectation(task))
+        issues = [{'code': 'capture-failed', 'text': str(failure)[:300]}] if failure else inspect(observation, reference, store, self.expectation(task), state)
         if not failure:
             planned = self.planned_for(observation)
             planned_price = number((planned or {}).get('price'))
@@ -340,33 +369,36 @@ class PriceWatch:
     def transition(self, asin, site, kind, issues, row):
         key = 'health:' + site + ':' + asin + ':' + kind
         prior = self.get(key, {})
+        checked = row.get('sourceTime') or utcnow().isoformat()
+        capture_key = str(row.get('captureId') or row.get('snapshotJobId') or (checked + ':' + str(row.get('source') or '')))
         details = {'issues': issues, 'offer': number(row.get('offerPrice')), 'price': number(row.get('price')),
-                   'coupon': {k: row.get('coupon', {}).get(k) for k in ('status', 'discount', 'price')},
+                   'coupon': {k: (row.get('coupon') or {}).get(k) for k in ('status', 'discount', 'price')},
                    'activities': sorted(row.get('detectedActivities', [])),
-                   'seller': row.get('sellerObservation', {}).get('name')}
+                   'seller': (row.get('sellerObservation') or {}).get('name')}
         fingerprint = hashlib.sha256(json.dumps(details, sort_keys=True, ensure_ascii=False).encode()).hexdigest() if issues else 'normal'
-        if prior.get('fingerprint') == fingerprint:
-            prior['checkedAt'] = row.get('sourceTime') or utcnow().isoformat()
-            self.put(key, prior)
-            return
-        event = None
-        if issues or prior.get('issues'):
-            event_id = uuid.uuid4().hex
-            event = {'id': event_id, 'asin': asin, 'site': site, 'kind': kind, 'issues': issues,
-                     'recovery': not issues, 'observation': {k: row.get(k) for k in ('sourceTime', 'businessDate', 'date', 'offerPrice', 'price', 'type')},
-                     'createdAt': utcnow().isoformat(), 'status': 'pending', 'attempts': 0, 'nextTry': 0}
-        current = {'asin': asin, 'site': site, 'kind': kind, 'issues': issues, 'fingerprint': fingerprint,
-                   'checkedAt': row.get('sourceTime') or utcnow().isoformat(), 'lastEventId': event['id'] if event else prior.get('lastEventId')}
+        event_id = hashlib.sha256((key + ':' + capture_key).encode()).hexdigest()
+        # Each capture is reportable, even after acknowledgement; callbacks and
+        # retries for the same capture are idempotent.
+        event = {'id': event_id, 'captureKey':capture_key, 'asin': asin, 'site': site, 'kind': kind, 'issues': issues,
+                 'recovery':False, 'observation':{k:row.get(k) for k in ('sourceTime','businessDate','date','offerPrice','price','type','store')},
+                 'createdAt':utcnow().isoformat(), 'status':'pending', 'attempts':0, 'nextTry':0} if issues else None
+        current = {'asin':asin, 'site':site, 'kind':kind, 'issues':issues, 'fingerprint':fingerprint,
+                   'checkedAt':checked, 'captureKey':capture_key, 'businessDate':row.get('businessDate') or row.get('date'),
+                   'lastEventId':event_id if event else prior.get('lastEventId')}
         with self.db.lock, self.db.connect() as c:
-            # A stale unsent observation must not be announced after recovery/change.
+            already = c.execute('SELECT 1 FROM watch_events WHERE id=?',(event_id,)).fetchone()
+            if event and already:
+                return
+            # Recovery clears live health without sending a recovery message.
+            # Older failed events also stop retrying after a newer check.
             for identity, payload in c.execute('SELECT id,payload FROM watch_events').fetchall():
-                old = json.loads(payload)
-                if old['asin'] == asin and old['site'] == site and old['kind'] == kind and old['status'] in ('pending', 'failed'):
-                    old['status'] = 'superseded'
-                    c.execute('UPDATE watch_events SET payload=? WHERE id=?', (json.dumps(old, ensure_ascii=False), identity))
+                old=json.loads(payload)
+                if old['asin']==asin and old['site']==site and old['kind']==kind and old['status'] in ('pending','failed'):
+                    old['status']='superseded'
+                    c.execute('UPDATE watch_events SET payload=? WHERE id=?',(json.dumps(old,ensure_ascii=False),identity))
             if event:
-                c.execute('INSERT INTO watch_events VALUES(?,?)', (event['id'], json.dumps(event, ensure_ascii=False)))
-            c.execute('INSERT INTO watch_state VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload', (key, json.dumps(current, ensure_ascii=False)))
+                c.execute('INSERT INTO watch_events VALUES(?,?)',(event_id,json.dumps(event,ensure_ascii=False)))
+            c.execute('INSERT INTO watch_state VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',(key,json.dumps(current,ensure_ascii=False)))
         self.flush()
 
     def flush(self):
@@ -385,12 +417,12 @@ class PriceWatch:
                         fresh = json.loads(c.execute('SELECT payload FROM watch_events WHERE id=?', (event['id'],)).fetchone()[0])
                     if fresh['status'] not in ('pending', 'failed'):
                         continue
-                    title = '采集恢复' if event['recovery'] and event['kind'] == 'capture' else '价格恢复正常' if event['recovery'] else '价格采集失败' if event['kind'] == 'capture' else '价格异常提醒'
+                    if event.get('recovery'):
+                        continue
+                    title = '价格采集失败' if event['kind'] == 'capture' else '价格异常提醒'
                     row = event['observation']
                     lines = ['### ' + title, f'**{event["asin"]} · {event["site"]}**']
                     lines.extend(f'{i+1}. {issue["text"]}' for i, issue in enumerate(event['issues']))
-                    if event['recovery']:
-                        lines.append('复检已恢复正常。')
                     if row.get('offerPrice') is not None:
                         lines.append(f'挂价：{row["offerPrice"]}；券后估算：{row.get("price", "待确认")}')
                     try:
@@ -417,26 +449,8 @@ class PriceWatch:
         threading.Thread(target=run, daemon=True).start()
 
     def run_due(self):
-        settings = self.get('settings', {})
-        if not settings.get('enabled'):
-            return []
+        # Price monitoring is performed by Automation.run_due's shared capture.
         self.flush()
-        instant = utcnow().astimezone(BJ)
-        slot = f'{instant.hour // 2 * 2:02d}:00'
-        boundary = instant.replace(hour=instant.hour // 2 * 2, minute=0, second=0, microsecond=0)
-        for task in self.auto.list_json('auto_tasks'):
-            if task.get('deleted') or not task.get('enabled') or not self.active(task):
-                continue
-            identity = f'watch:{task["id"]}:{instant.date()}:{slot}'
-            # First enable / newly applied plan starts now, even between fixed slots.
-            expected = self.expectation(task)
-            expectation_key = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
-            last = self.get('last-watch:' + task['id'], {})
-            if last.get('slot') == identity and last.get('expectation') == expectation_key:
-                continue
-            job = self.auto.start('watch', task, task['id'], slot)
-            self.put('last-watch:' + task['id'], {'slot': identity, 'expectation': expectation_key, 'startedAt': instant.isoformat()})
-            return [job['id']]
         return []
 
     def dispatch(self, action, data):
@@ -466,5 +480,5 @@ class PriceWatch:
                 task = self.auto.task(data.get('id'))
                 if not task['enabled']:
                     raise ValueError('任务已暂停，请先恢复每日采集任务。')
-                return self.auto.start('watch', task, task['id'])
+                return self.auto.start('capture', task, task['id'])
         raise ValueError('通知操作不存在。')

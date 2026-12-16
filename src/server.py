@@ -16,7 +16,7 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.16-alerts-r1'
+BUILD = '2026.12.16-shared-r2'
 
 
 class AutoHandler(Handler):
@@ -186,3 +186,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

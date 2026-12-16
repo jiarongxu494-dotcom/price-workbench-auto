@@ -15,7 +15,9 @@ from zoneinfo import ZoneInfo
 from storage import Conflict
 from evidence import snapshot_image_path
 from sales import normalize_sales, merge_sales, business_today
-from price_watch import PriceWatch, inspect as inspect_offer, TIMES as WATCH_TIMES
+from price_watch import PriceWatch, inspect as inspect_offer
+from shared_monitor import (norm_store, expected_store, store_matches, parse_instant, frontend_error,
+                            transient_error, scene_for, scene_slots, due_slot, beijing_schedule_times)
 
 BEIJING = timezone(timedelta(hours=8))
 PRICE_TIMES = ("02:00", "08:00", "20:00")
@@ -185,7 +187,8 @@ def build_preview(project, captures):
             latest[key] = row
     preview = []
     for key, incoming in sorted(latest.items()):
-        matches = [r for r in existing if r.get("asin") == incoming["asin"] and r["date"] == incoming["date"]]
+        matches = [r for r in existing if r.get("asin") == incoming["asin"] and r["date"] == incoming["date"]
+                   and r.get('site', incoming.get('site', 'US')) == incoming.get('site', 'US')]
         current = max(matches, key=lambda r: (actual(r), r.get("sourceTime", "")), default=None)
         conflict = bool(current and actual(current) and any(
             current.get(k) != incoming.get(k) for k in ("price", "list", "type")))
@@ -206,7 +209,8 @@ def merge_prices(project, prices, capture=False):
     state["sample"] = False
     for price in prices:
         asin, day = price["asin"], price["date"]
-        matches = [r for r in rows_of(result) if r.get("asin") == asin and r["date"] == day]
+        matches = [r for r in rows_of(result) if r.get("asin") == asin and r["date"] == day
+                   and r.get('site', price.get('site', 'US')) == price.get('site', 'US')]
         before = max(matches, key=lambda r: (actual(r), r.get("sourceTime", "")), default=None)
         incoming = {k: v for k, v in price.items() if k not in ("name", "id")}
         incoming.update(note="", month=day[:7])
@@ -239,7 +243,7 @@ def merge_prices(project, prices, capture=False):
             state["added"].append({**incoming, "id": "auto-" + uuid.uuid4().hex})
         product = state["products"].setdefault(asin, {"asin": asin, "name": price.get("name") or asin,
                                                       "site": "US", "currency": "USD", "timezone": SITES["US"]["timezone"], "archived": False})
-        if incoming.get("store"):
+        if incoming.get("store") and not product.get('store'):
             product["store"] = incoming["store"]
         state["productSettings"].setdefault(asin, {"listPrice": None, "overrides": {}, "labels": {}, "formulas": {}})
         state["removedAsins"] = [a for a in state.get("removedAsins", []) if a != asin]
@@ -258,6 +262,7 @@ class Automation:
             conn.execute("CREATE TABLE IF NOT EXISTS auto_tasks(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
             conn.execute("CREATE TABLE IF NOT EXISTS auto_jobs(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
             conn.execute("CREATE TABLE IF NOT EXISTS auto_snapshots(id TEXT PRIMARY KEY,asin TEXT,day TEXT,time TEXT,payload TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS auto_snapshots_asin_time ON auto_snapshots(asin,time DESC)")
             conn.execute("CREATE TABLE IF NOT EXISTS auto_slots(id TEXT PRIMARY KEY,time TEXT NOT NULL)")
         for job in self.list_json("auto_jobs"):
             if job["status"] in ("queued", "running"):
@@ -266,8 +271,9 @@ class Automation:
         if settings.get('scheduleVersion') != 2:
             settings.update(scheduleVersion=2, priceEffectiveAt=stamp(), salesEffectiveAt=stamp())
             self.put('auto_config', 'settings', settings)
-        self.write_schedule_times(settings)
         self.watch = PriceWatch(self)
+        self.migrate_task_stores()
+        self.write_schedule_times(settings)
 
     def list_json(self, table):
         assert table in ("auto_tasks", "auto_jobs")
@@ -290,8 +296,10 @@ class Automation:
 
     def write_schedule_times(self, settings):
         payload = {key: schedule_times(settings[key]) for key in ('priceTimes', 'salesTimes')}
-        payload['watchTimes'] = WATCH_TIMES if hasattr(self, 'watch') and self.watch.get('settings', {}).get('enabled') else []
-        payload['times'] = sorted(set(payload['priceTimes'] + payload['salesTimes'] + payload['watchTimes']))
+        payload['watchTimes'] = []  # replaced by the combined adaptive price task
+        payload['adaptiveTimes'] = beijing_schedule_times()
+        payload['times'] = sorted(set(payload['priceTimes'] + payload['salesTimes'] + payload['adaptiveTimes']))
+        payload['adaptiveVersion'] = 1
         target = self.directory / 'schedule-times.json'
         temporary = target.with_suffix('.tmp')
         temporary.write_text(json.dumps(payload), encoding='utf-8')
@@ -357,20 +365,36 @@ class Automation:
         postal = str(data.get("postalCode", "10001")).strip()
         if not re.fullmatch(r"\d{5}", postal):
             raise ValueError("请输入5位美国收货邮编。")
-        return {"asin": asin, "site": site, "postalCode": postal}
+        return {"asin": asin, "site": site, "postalCode": postal,
+                "store": ' '.join(str(data.get('store') or '').split())[:160]}
+
+    def migrate_task_stores(self):
+        """Fill a legacy task's store in place; preserve ID and pause state."""
+        state = (self.db.load().get('project') or {}).get('state', {})
+        for task in self.list_json('auto_tasks'):
+            if task.get('store') or task.get('deleted'):
+                continue
+            store = expected_store(state, {**task, 'date': business_today(task.get('site', 'US'))})
+            if store:
+                self.put('auto_tasks', task['id'], {**task, 'store': store})
 
     def save_task(self, data):
         target = self.validate_target(data)
         task_id = data.get("id")
         previous = self.task(task_id) if task_id else {}
-        if not previous and any(t["asin"] == target["asin"] and t["site"] == target["site"] and not t.get("deleted") for t in self.list_json("auto_tasks")):
-            raise ValueError("此 ASIN 已有抓取任务，请编辑现有任务。")
+        if not target['store']:
+            state = (self.db.load().get('project') or {}).get('state', {})
+            target['store'] = previous.get('store') or expected_store(state, target, business_today(target['site']))
+        if any(t.get('id') != previous.get('id') and t["asin"] == target["asin"] and t["site"] == target["site"]
+                                and norm_store(t.get('store')) == norm_store(target['store'])
+                                and not t.get("deleted") for t in self.list_json("auto_tasks")):
+            raise ValueError("此店铺与 ASIN 已有抓取任务，请编辑现有任务。")
         task_id = task_id or uuid.uuid4().hex
         task = {**previous, **target, "id": task_id, "enabled": bool(data.get("enabled", True)),
                 "createdAt": previous.get("createdAt", stamp()), "updatedAt": stamp(),
                 "startDate": previous.get("startDate", now().astimezone(BEIJING).date().isoformat())}
         task['salesEnabled'] = bool(data.get('salesEnabled', previous.get('salesEnabled', False)))
-        if previous and any(previous.get(k)!=target[k] for k in ('asin','site')):
+        if previous and any(previous.get(k)!=target[k] for k in ('asin','site','store')):
             for key in ('salesInitialImported','storeId','sourceStore','salesLastStatus','salesLastRunAt','salesLastMessage'):task.pop(key,None)
             task['salesEnabled']=False
         self.put("auto_tasks", task_id, task)
@@ -380,7 +404,9 @@ class Automation:
         """Idempotent activation after a confirmed history import."""
         with self.db.lock:
             previous = next((t for t in self.list_json("auto_tasks")
-                             if not t.get("deleted") and t["asin"] == target["asin"] and t["site"] == target["site"]), {})
+                             if not t.get("deleted") and t["asin"] == target["asin"] and t["site"] == target["site"]
+                             and norm_store(t.get('store')) == norm_store(target.get('store') or expected_store(
+                                 (self.db.load().get('project') or {}).get('state', {}), target, business_today(target['site'])))), {})
             return self.save_task({**target, **({"id": previous["id"]} if previous else {}),
                                    "enabled": True, "salesEnabled": True})
 
@@ -418,8 +444,114 @@ class Automation:
             rows = [(r[0], json.loads(r[1])) for r in conn.execute("SELECT id,payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
         return [{**row, 'snapshotId': identity, 'hasImage': bool(snapshot_image_path(self, identity))} for identity, row in rows]
 
+    def reference_evidence(self, data):
+        asin = str(data.get('asin') or '').strip().upper()
+        site = str(data.get('site') or 'US').upper()
+        if asin and not ASIN.fullmatch(asin):
+            raise ValueError('ASIN格式无效。')
+        start, end = str(data.get('start') or ''), str(data.get('end') or '')
+        if start: date.fromisoformat(start)
+        if end: date.fromisoformat(end)
+        fields = ('sourceTime','businessDate','date','source','captureStatus','price','offerPrice','list',
+                  'type','detectedActivities','listPriceDisplay','error','errorDetail','referenceFresh',
+                  'sellerObservation','activityEvidence','activityWarnings','needsReview','activityNeedsReview',
+                  'planMismatch','plannedBefore','captureId','snapshotJobId','store','managementStore','coupon','code')
+        with self.db.connect() as conn:
+            query = 'SELECT id,payload FROM auto_snapshots' + (' WHERE asin=?' if asin else '') + ' ORDER BY time'
+            raw = [(r[0], json.loads(r[1])) for r in conn.execute(query, (asin,) if asin else ())]
+        filtered = [(identity, row) for identity, row in raw
+                    if (not asin or row.get('asin') == asin) and row.get('site', 'US') == site
+                    and (not start or str(row.get('businessDate') or row.get('date') or '') >= start)
+                    and (not end or str(row.get('businessDate') or row.get('date') or '') <= end)]
+        return {'version': self.evidence_version(), 'observations': [{**{k: row.get(k) for k in fields}, 'snapshotId':identity} for identity, row in filtered]}
+
+    def evidence_version(self):
+        with self.db.connect() as conn:
+            value = conn.execute('SELECT COUNT(*),MAX(rowid),MAX(time) FROM auto_snapshots').fetchone()
+        return hashlib.sha256(json.dumps(list(value)).encode()).hexdigest()[:20]
+
+    def latest_front(self, asin, site='US'):
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT payload FROM auto_snapshots WHERE asin=? AND COALESCE(json_extract(payload,'$.site'),'US')=? AND json_extract(payload,'$.captureStatus')='success' AND json_extract(payload,'$.source')='Amazon前台' ORDER BY time DESC LIMIT 1", (asin,site)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def current_price_context(self, target, instant=None):
+        instant = instant or now()
+        site, asin = target.get('site', 'US'), target['asin']
+        day = instant.astimezone(ZoneInfo(SITES[site]['timezone'])).date().isoformat()
+        project = self.db.load().get('project') or {'state': {}}
+        state = project['state']
+        matches = [r for r in rows_of(project) if r.get('asin') == asin and r.get('date') == day
+                   and r.get('site', site) == site]
+        row = max(matches, key=capture_order, default={})
+        plan = row.get('plannedBefore') if row and actual(row) else row
+        label = str((plan or {}).get('type') or '').upper()
+        planned_overlay = bool(re.search(r'COUPON|CODE', label))
+        reference = '刷参考价' in label
+        latest = self.latest_front(asin, site)
+        activities = (latest or {}).get('detectedActivities') or []
+        # Failure/ERP fallback does not prove an actual overlay ended.
+        if not latest and row and actual(row) and row.get('source') == 'Amazon前台':
+            activities = row.get('detectedActivities') or re.findall(r'COUPON|CODE', str(row.get('type','')).upper())
+        ref = state.get('productSettings', {}).get(asin, {}).get('listPrice')
+        if ref is None and state.get('activeAsin') == asin: ref = state.get('listPrice')
+        offer = money((latest or {}).get('offerPrice'))
+        if (latest or {}).get('businessDate', (latest or {}).get('date')) == day and offer and money(ref) == offer:
+            reference = True
+        scene = scene_for(reference, planned_overlay, activities)
+        manage = expected_store(state, {**target, **row, 'asin': asin, 'site': site, 'date': day}, day)
+        return {'scene': scene, 'day': day, 'plan': plan or None, 'row': row,
+                'store': manage, 'slots': list(scene_slots(scene) or self.config()['priceTimes']),
+                'timezone': SITES[site]['timezone'] if scene != 'normal' else 'Asia/Shanghai',
+                'reference': ref}
+
+    def link_store(self, data):
+        target = self.validate_target(data)
+        if not target['store']:
+            raise ValueError('请选择管理店铺。')
+        effective = str(data.get('effectiveDate') or data.get('start') or '')
+        if effective:
+            date.fromisoformat(effective)
+        with self.db.lock:
+            self.migrate_task_stores()
+            previous = next((t for t in self.list_json('auto_tasks') if not t.get('deleted')
+                             and t['asin'] == target['asin'] and t['site'] == target['site']
+                             and norm_store(t.get('store')) == norm_store(target['store'])), None)
+            # Repeated confirmation never resumes a task the user paused.
+            task = previous or self.save_task({**target, 'enabled': not effective or effective <= business_today(target['site']), 'salesEnabled': True})
+            if effective:
+                with self.db.connect() as conn:
+                    found = conn.execute("SELECT payload FROM auto_config WHERE id='storeSwitches'").fetchone()
+                switches = json.loads(found[0]) if found else {}
+                identity = '|'.join((target['site'],target['asin'],effective,norm_store(target['store'])))
+                if identity not in switches:
+                    switches[identity] = {**target, 'effectiveDate':effective, 'taskId':task['id'], 'completed':False}
+                    self.put('auto_config','storeSwitches',switches)
+                self.apply_store_switches()
+                task = self.task(task['id'])
+        return {'task': task, 'created': previous is None, 'status': self.status()}
+
+    def apply_store_switches(self):
+        """Apply each explicitly confirmed switch once; later manual pause/start wins."""
+        with self.db.connect() as conn:
+            found = conn.execute("SELECT payload FROM auto_config WHERE id='storeSwitches'").fetchone()
+        switches = json.loads(found[0]) if found else {}
+        changed = False
+        for item in sorted(switches.values(), key=lambda x:x.get('effectiveDate','')):
+            if item.get('completed') or item['effectiveDate'] > business_today(item['site']):
+                continue
+            for task in self.list_json('auto_tasks'):
+                if task.get('deleted') or task['site'] != item['site'] or task['asin'] != item['asin']:
+                    continue
+                task.update(enabled=task['id']==item['taskId'], updatedAt=stamp())
+                self.put('auto_tasks',task['id'],task)
+            item.update(completed=True, completedAt=stamp())
+            changed = True
+        if changed:
+            self.put('auto_config','storeSwitches',switches)
+
     def record_snapshot(self, row, status="success", error=None, slot=None):
-        identity = hashlib.sha256((row["asin"] + row["sourceTime"] + row.get("source", "")).encode()).hexdigest()
+        identity = hashlib.sha256((row.get('site','US') + row["asin"] + row["sourceTime"] + row.get("source", "")).encode()).hexdigest()
         payload = {**row, "captureStatus": status, "error": error, "slot": slot}
         with self.db.connect() as conn:
             conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
@@ -491,12 +623,21 @@ class Automation:
         if not captures:
             raise ValueError('中台今日无有效数据，请手动上传价格。')
         observation = max(captures, key=capture_order)
+        captured_at = parse_instant(observation.get('sourceTime'))
+        age = (now() - captured_at.astimezone(timezone.utc)).total_seconds() if captured_at else float('inf')
+        business_day = captured_at.astimezone(ZoneInfo(SITES[job['target']['site']]['timezone'])).date().isoformat() if captured_at else day
         observation.update(source='中台补取', fallbackReason=reason, fallbackAt=stamp(),
-                           priceBasis='前台抓取失败，采用中台当天最后一次有效价格')
+                           businessDate=business_day, date=business_day, referenceFresh=False,
+                           frontendUnverified=True, fallbackAgeMinutes=round(age/60, 1),
+                           priceBasis='前台抓取失败，中台原始时间价格（不作为前台状态确认）')
+        observation['store'] = self.current_price_context(job['target'])['store'] or observation.get('store', '')
+        if age < -300 or age > 30 * 60:
+            self.record_snapshot(observation, status='stale', error='中台数据超过30分钟，仅保留证据，未覆盖当前价格。', slot=job.get('slot'))
+            raise ValueError('中台最新价格超过30分钟，未覆盖当前价格。请稍后重试或手动补录。')
         self.apply_capture(observation, job)
         self.update_job(job['id'], status='success', stage='前台抓取失败，已从中台补取今日价格',
                         progress=100, finishedAt=stamp(), observation=observation, fallback=True,
-                        frontError=reason, issues=issues)
+                        frontError=reason, issues=issues, frontendUnverified=True)
         return observation
 
     def execute(self, job_id):
@@ -521,7 +662,13 @@ class Automation:
                 config["referenceListPrice"] = workspace.get("listPrice")
             front_returned = False
             try:
-                result = self.run_worker(config, folder, job_id)
+                try:
+                    result = self.run_worker(config, folder, job_id)
+                except Exception as first_error:
+                    if job['kind'] not in ('capture','watch') or not transient_error(first_error):
+                        raise
+                    self.update_job(job_id, stage='页面连接中断，正在重试一次', progress=8)
+                    result = self.run_worker(config, folder, job_id)
                 front_returned = True
                 if job['kind'].startswith('sales-'):
                     self.put('auto_config','salesLoginStatus',{'status':'connected','checkedAt':stamp(),'message':'领星已连接'})
@@ -562,33 +709,31 @@ class Automation:
                                     queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), finishedAt=stamp())
                 else:
                     observation = result["observation"]
-                    observation["store"] = self.db.load()["project"]["state"].get("products", {}).get(target["asin"], {}).get("store", "")
-                    observation['watchIssues'] = inspect_offer(observation, config.get('referenceListPrice'), observation['store'], self.watch.expectation(target))
-                    if job['kind']=='watch':
-                        observation.update(snapshotJobId=job['id'], capturePurpose='参考价巡检')
-                        self.record_snapshot(observation, slot=job.get('slot'))
-                    else:
-                        self.apply_capture(observation, job)
+                    context = self.current_price_context(target)
+                    observation['captureDate'] = observation['date']
+                    observation['date'] = observation.get('businessDate') or context['day']
+                    observation.update(store=context['store'], referenceFresh=True, captureId=job['id'],
+                                       capturePurpose='每日价格与防叠加合并采集', monitoringScene=context['scene'])
+                    workspace = self.db.load()['project']['state']
+                    observation['watchIssues'] = inspect_offer(observation, config.get('referenceListPrice'), observation['store'], self.watch.expectation(target), workspace)
+                    self.apply_capture(observation, job)
                     self.watch.observe(observation)
-                    self.update_job(job_id, status="success", stage="巡检完成，已保存快照" if job['kind']=='watch' else "已抓取并保存实际价格", progress=100, finishedAt=stamp(), observation=observation)
+                    self.update_job(job_id, status="success", stage="已抓取并保存实际价格与快照", progress=100, finishedAt=stamp(), observation=observation)
             except Exception as exc:
-                message = str(exc)[:500]
-                self.update_job(job_id, status="failed", stage=message, finishedAt=stamp())
+                message = frontend_error(exc)
+                self.update_job(job_id, status="failed", stage=message, errorDetail=str(exc)[:1500], finishedAt=stamp())
                 if job['kind'] in ('capture','watch'):
-                    self.watch.observe({'asin': target['asin'], 'site':target['site'], 'sourceTime':stamp()}, failure=message)
-                if job['kind']=='watch':
-                    self.record_snapshot({'asin':target['asin'],'site':target['site'],'date':now().astimezone(BEIJING).date().isoformat(),
-                                          'sourceTime':stamp(),'source':'Amazon前台','snapshotJobId':job['id'],'capturePurpose':'参考价巡检'},
-                                         status='failed',error=message,slot=job.get('slot'))
+                    failed = {'asin': target['asin'], 'site':target['site'], 'sourceTime':stamp(), 'captureId':job['id'],
+                              'date':business_today(target['site']), 'businessDate':business_today(target['site']),
+                              'source':'Amazon前台','snapshotJobId':job['id'], 'errorDetail':str(exc)[:1500]}
+                    self.watch.observe(failed, failure=message)
+                    self.record_snapshot(failed, status='failed', error=message, slot=job.get('slot'))
                 if job['kind'] == 'login':
                     self.put('auto_config', 'loginStatus', {'status': 'failed', 'checkedAt': stamp(), 'message': '未连接，请检查钉钉登录'})
                 if job['kind'].startswith('sales-'):
                     self.put('auto_config','salesLoginStatus',{'status':'failed','checkedAt':stamp(),'message':message})
-                if job["kind"] == "capture":
-                    instant = stamp()
+                if job["kind"] in ('capture', 'watch'):
                     day = now().astimezone(BEIJING).date().isoformat()
-                    self.record_snapshot({"asin": target["asin"], "date": day, "sourceTime": instant,
-                                          "source": "Amazon前台", "price": None}, status="failed", error=message, slot=job.get("slot"))
                     if not front_returned:
                         try:
                             if job.get('taskId') and not self.task(job['taskId'])['enabled']:
@@ -676,6 +821,8 @@ class Automation:
         return {**saved, "applied": len(selected), "dailyTask": task}
 
     def status(self):
+        self.migrate_task_stores()
+        self.apply_store_switches()
         tasks = [t for t in self.list_json("auto_tasks") if not t.get("deleted")]
         instant = now().astimezone(BEIJING)
         settings = self.config()
@@ -684,7 +831,16 @@ class Automation:
                        for d in (0, 1) for t in times
                        if datetime.combine(instant.date() + timedelta(days=d), datetime.strptime(t, '%H:%M').time(), BEIJING) > instant).isoformat()
         for task in tasks:
-            task['nextPriceRunAt'] = next_time(settings['priceTimes']) if task['enabled'] else None
+            context = self.current_price_context(task, instant)
+            task.update(monitoringScene=context['scene'], monitoringTimes=context['slots'], monitoringTimezone=context['timezone'])
+            if context['scene'] == 'normal':
+                next_price = next_time(settings['priceTimes'])
+            else:
+                local = instant.astimezone(ZoneInfo(SITES[task['site']]['timezone']))
+                next_price = min(datetime.combine(local.date() + timedelta(days=d), datetime.strptime(t, '%H:%M').time(), local.tzinfo)
+                                 for d in (0,1) for t in context['slots']
+                                 if datetime.combine(local.date() + timedelta(days=d), datetime.strptime(t, '%H:%M').time(), local.tzinfo) > local).astimezone(BEIJING).isoformat()
+            task['nextPriceRunAt'] = next_price if task['enabled'] else None
             task['nextSalesRunAt'] = next_time(settings['salesTimes']) if task['enabled'] and task.get('salesEnabled') else None
             task['nextRunAt'] = min(filter(None, (task['nextPriceRunAt'], task['nextSalesRunAt'])), default=None)
             task["url"] = "https://" + SITES[task["site"]]["domain"] + "/dp/" + task["asin"]
@@ -699,7 +855,8 @@ class Automation:
             login = conn.execute("SELECT payload FROM auto_config WHERE id='loginStatus'").fetchone()
             sales_login=conn.execute("SELECT payload FROM auto_config WHERE id='salesLoginStatus'").fetchone()
         return {"tasks": tasks, "jobs": jobs, "settings": self.config(), 'loginStatus': json.loads(login[0]) if login else None,
-                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync','separate-schedules','private-dingtalk-alerts'],
+                'features':['daily-sales','snapshot-thumbnails','compact-daily-sync','separate-schedules','private-dingtalk-alerts','shared-store-history','adaptive-monitoring','reference-evidence'],
+                'referenceEvidenceVersion':self.evidence_version(),
                 'watch':self.watch.status(),
                 'salesLoginStatus':json.loads(sales_login[0]) if sales_login else None,
                 'defaultDownloadPath': str(default_downloads(self.config())), "downloadPath": self.config().get("downloadDir") or str(default_downloads(self.config())),
@@ -711,27 +868,46 @@ class Automation:
         instant = now().astimezone(BEIJING)
         settings = self.config()
         with self.db.lock:
+            self.migrate_task_stores()
+            self.apply_store_switches()
+            self.watch.flush()
             if any(j['status'] in ('queued', 'running') for j in self.list_json('auto_jobs')):
                 return []
-            watch_jobs = self.watch.run_due()
-            if watch_jobs:
-                return watch_jobs
             for source, kind, prefix in [('price', 'capture', ''), ('sales', 'sales-daily', 'sales:')]:
-                available = [s for s in settings[source + 'Times'] if s <= instant.strftime('%H:%M')]
-                if not available:
-                    continue
-                slot = available[-1]
-                due = datetime.fromisoformat(instant.date().isoformat() + 'T' + slot + ':00+08:00')
-                if datetime.fromisoformat(settings[source + 'EffectiveAt']) > due:
-                    continue
                 for task in self.list_json('auto_tasks'):
                     if task.get('deleted') or not task.get('enabled') or source == 'sales' and not task.get('salesEnabled'):
                         continue
-                    if datetime.fromisoformat(task['createdAt']) > due:
+                    context = self.current_price_context(task, instant) if source == 'price' else {'scene':'normal'}
+                    if context['scene'] != 'normal':
+                        adaptive = due_slot(instant, context['scene'], ZoneInfo(SITES[task['site']]['timezone']))
+                        if not adaptive:
+                            continue
+                        slot, due = adaptive['clock'], adaptive['instant']
+                    else:
+                        available = [s for s in settings[source + 'Times'] if s <= instant.strftime('%H:%M')]
+                        if not available:
+                            continue
+                        slot = available[-1]
+                        due = datetime.fromisoformat(instant.date().isoformat() + 'T' + slot + ':00+08:00')
+                        if (parse_instant(settings.get(source + 'EffectiveAt')) or due) > due:
+                            continue
+                    if (parse_instant(task.get('createdAt')) or due) > due:
                         continue
-                    key = prefix + task['id'] + ':' + instant.date().isoformat() + ':' + slot
+                    # Sales retains its established slot identity across upgrades.
+                    # Only the shared price runner needs a new site/ASIN identity.
+                    key = ('price:' + task['site'] + ':' + task['asin'] + ':' + due.astimezone(timezone.utc).isoformat()
+                           if source == 'price' else prefix + task['id'] + ':' + instant.date().isoformat() + ':' + slot)
                     with self.db.connect() as conn:
                         if conn.execute('SELECT 1 FROM auto_slots WHERE id=?', (key,)).fetchone():
+                            continue
+                    if source == 'price':
+                        latest = self.latest_front(task['asin'], task['site'])
+                        checked = parse_instant((latest or {}).get('sourceTime'))
+                        if checked and due <= checked <= instant:
+                            # Upgrade/manual capture may already cover this slot.
+                            # Consume it without fabricating a new observation.
+                            with self.db.connect() as conn:
+                                conn.execute('INSERT OR IGNORE INTO auto_slots VALUES(?,?)',(key,stamp()))
                             continue
                     job = self.start(kind, task, task['id'], slot)
                     with self.db.connect() as conn:
@@ -773,6 +949,10 @@ class Automation:
             return self.status()
         if route == "task-save":
             return self.save_task(data)
+        if route == 'link-store':
+            return self.link_store(data)
+        if route == 'reference-evidence':
+            return self.reference_evidence(data)
         if route in ('sales-sync','sales-enable','sales-login'):
             task=self.task(data.get('id'))
             if route=='sales-enable':

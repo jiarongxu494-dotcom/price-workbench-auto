@@ -202,6 +202,55 @@
 #ad600s-price-workspace #pw-watch-dialog{width:min(1080px,96vw);max-width:96vw;padding:14px}
 #ad600s-price-workspace #pw-watch-dialog iframe{width:100%;height:min(760px,78vh);border:0;border-radius:8px;background:#f4f6fa}
 @media(max-width:700px){#ad600s-price-workspace .pw-health-checks>label{grid-template-columns:minmax(0,1fr);gap:6px}#ad600s-price-workspace #pw-plan-health-alerts{grid-template-columns:minmax(0,1fr)}#ad600s-price-workspace .pw-health-list{max-height:140px}#ad600s-price-workspace .pw-issue-detail-row{flex-wrap:wrap}}
+</style><style id="pw-shared-monitor-20261216">#ad600s-price-workspace .pw-stores-cell{min-width:132px;width:150px}
+#ad600s-price-workspace .pw-stores-inline{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+#ad600s-price-workspace .pw-stores-inline>input{width:105px;max-width:100%;font-size:12px;padding:4px 5px;border:1px solid var(--pw-line);border-radius:4px;background:var(--pw-surface);color:inherit}
+#ad600s-price-workspace .pw-stores-inline>button{padding:3px 4px;font-size:11px;white-space:nowrap}
+#ad600s-price-workspace .pw-stores-readonly{display:block;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#ad600s-price-workspace tr.pw-store-inherited:not(.pw-daily-exception):not(.pw-daily-issue)>td{background:light-dark(#f1f2f4,#272b31)!important;color:light-dark(#7a828c,#a3aab5)}
+#ad600s-price-workspace tr.pw-store-inherited:not(.pw-daily-exception):not(.pw-daily-issue) input,#ad600s-price-workspace tr.pw-store-inherited:not(.pw-daily-exception):not(.pw-daily-issue) select{color:light-dark(#7a828c,#a3aab5);background:transparent}
+#ad600s-price-workspace tr.pw-store-inherited>td:first-child{box-shadow:inset 3px 0 #aab1ba!important}
+#ad600s-price-workspace .pw-calendar-day.pw-store-inherited{filter:grayscale(.9);opacity:.66}
+#ad600s-price-workspace .pw-stores-product-cell{min-width:170px}
+#ad600s-price-workspace .pw-stores-product-cell>input{max-width:145px}
+#ad600s-price-workspace .pw-stores-profile-button{font-size:11px;padding:3px 4px;white-space:nowrap}
+#ad600s-price-workspace .pw-stores-links{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;font-size:10px}
+#ad600s-price-workspace .pw-stores-links>span{padding:1px 4px;border:1px solid var(--pw-line);border-radius:3px}
+#ad600s-price-workspace .pw-stores-links>.is-paused{color:var(--pw-muted);background:var(--pw-bg)}
+#ad600s-price-workspace #pw-stores-dialog{width:min(560px,calc(100vw - 28px));padding:17px}
+#ad600s-price-workspace #pw-stores-dialog h2{font-size:18px}
+#ad600s-price-workspace .pw-stores-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(145px,1fr);gap:10px;margin-top:10px}
+#ad600s-price-workspace .pw-stores-form label{display:grid;gap:4px;font-size:12px;color:var(--pw-muted)}
+#ad600s-price-workspace .pw-stores-form input{width:100%;min-width:0;font-size:13px;padding:7px}
+#ad600s-price-workspace .pw-stores-wide{grid-column:1/-1}
+#ad600s-price-workspace .pw-stores-evidence,#ad600s-price-workspace .pw-stores-summary{font-size:12px;margin:10px 0;color:var(--pw-muted);overflow-wrap:anywhere}
+#ad600s-price-workspace .pw-stores-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+#ad600s-price-workspace #pw-stores-editor>button{font-size:11px;text-align:left;padding:2px 0}
+#ad600s-price-workspace .pw-stores-task-store{max-width:190px;overflow-wrap:anywhere}
+@media(max-width:600px){#ad600s-price-workspace .pw-stores-form{grid-template-columns:1fr}#ad600s-price-workspace .pw-stores-wide{grid-column:auto}}
+
+#ad600s-price-workspace #pw-overview.pw-monitor-layout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+#ad600s-price-workspace .pw-monitor-layout>.pw-overview-alerts{grid-column:1;min-width:0}
+#ad600s-price-workspace .pw-monitor-layout>.pw-activity-panel{grid-column:2;min-width:0}
+#ad600s-price-workspace .pw-monitor-alerts .pw-health-item{padding:7px 9px;gap:3px;min-height:56px;flex-shrink:0;height:auto;grid-template-rows:max-content max-content;align-content:start}
+#ad600s-price-workspace .pw-monitor-alerts .pw-health-item>span{font-size:12px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#ad600s-price-workspace .pw-monitor-alerts .pw-health-list{gap:5px;min-height:0;max-height:165px;overflow:auto;flex-shrink:0}
+#ad600s-price-workspace .pw-reference-partial{background:linear-gradient(90deg,var(--pw-green-soft,#e7f4eb) var(--reference-fraction,50%),var(--pw-surface) var(--reference-fraction,50%));border-color:#68a57c}
+#ad600s-price-workspace .pw-reference-pending{outline:1px dashed #c28627;outline-offset:-3px}
+#ad600s-price-workspace .pw-monitor-partial-key{background:linear-gradient(90deg,#78ae88 50%,#eef1f4 50%)}
+#ad600s-price-workspace .pw-monitor-pending-key{border:1px dashed #c28627;background:#fff7e6}
+#ad600s-price-workspace .pw-reference-dialog-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}
+#ad600s-price-workspace .pw-reference-nodes{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:13px}
+#ad600s-price-workspace .pw-reference-nodes th,#ad600s-price-workspace .pw-reference-nodes td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-reference-raw{margin:8px 0;max-height:240px;overflow:auto}
+#ad600s-price-workspace .pw-reference-observation{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px 0;border-bottom:1px solid var(--pw-line);font-size:12px}
+#ad600s-price-workspace .pw-reference-observation>details{grid-column:1/-1;overflow-wrap:anywhere}
+#ad600s-price-workspace .pw-reference-confirm{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px}
+#ad600s-price-workspace .pw-reference-confirm label{display:grid;gap:4px;min-width:100px;font-size:12px}
+#ad600s-price-workspace .pw-reference-confirm select,#ad600s-price-workspace .pw-reference-confirm input{box-sizing:border-box;max-width:145px;min-height:32px;padding:5px 8px;border:1px solid var(--pw-line);border-radius:5px;background:var(--pw-surface);color:var(--pw-ink)}
+#ad600s-price-workspace #pw-health-dialog .pw-issue-detail-row{align-items:center;gap:6px;padding:8px 0}
+#ad600s-price-workspace #pw-health-dialog .pw-issue-detail-row>div{min-width:0;flex:1;overflow-wrap:anywhere}
+@media(max-width:1049px){#ad600s-price-workspace #pw-overview.pw-monitor-layout{grid-template-columns:minmax(0,1fr)}#ad600s-price-workspace .pw-monitor-layout>.pw-overview-alerts,#ad600s-price-workspace .pw-monitor-layout>.pw-activity-panel{grid-column:1}#ad600s-price-workspace .pw-reference-observation{grid-template-columns:1fr}}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -5819,7 +5868,7 @@ let healthToday=()=>typeof salesToday==='function'?salesToday():new Intl.DateTim
 const healthStore=()=>typeof salesStore==='function'?salesStore():String(state.products?.[state.activeAsin]?.store||'');
 const healthSite=()=>String(state.products?.[state.activeAsin]?.site||'US').toUpperCase();
 const healthRowStore=r=>typeof rowStore==='function'?rowStore(r):String(r?.store||state.products?.[rowAsin(r)]?.store||'');
-const healthScopedRows=()=>focusRows().filter(r=>healthRowStore(r)===healthStore()&&String(r.site||healthSite()).toUpperCase()===healthSite());
+const healthScopedRows=()=>focusRows().filter(r=>String(r.site||healthSite()).toUpperCase()===healthSite());
 const healthEdit=()=>!planHealthFrozen&&maintenance&&!publishing;
 function healthConfig(){return {...plannerConfig(),today:healthToday(),allowPastPlans:true,floor:parseMoney(state.products?.[state.activeAsin]?.mapPrice)??null,regularPrice:parseMoney(state.products?.[state.activeAsin]?.regularPrice)??parseMoney(blockPlannerDrafts[state.activeAsin]?.regular)};}
 function healthConfirmationKey(group){return 'risk-v1:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),group.start,group.end,group.ruleId||group.type,group.rows.map(r=>[r.date,r.type,parseMoney(r.price),PlanHealth.stacking(r,state.listPrice)?.offer,PlanHealth.overlays(r),r.planContext?.id||''])]);}
@@ -6098,6 +6147,430 @@ function healthWatchOpen(){
   if(!dialog){root.insertAdjacentHTML('beforeend','<dialog id="pw-watch-dialog" class="pw-upgrade-dialog" aria-label="钉钉机器人设置"><div class="pw-detail-head"><h2>钉钉机器人 · 异常推送</h2><button type="button" class="pw-quiet-button" data-watch-close>关闭</button></div><iframe title="钉钉机器人设置" src="http://127.0.0.1:8770/alerts"></iframe></dialog>');dialog=$('pw-watch-dialog');dialog.querySelector('[data-watch-close]').onclick=()=>dialog.close();}
   if(!dialog.open)dialog.showModal();
 }
+
+// Store identity is explicit. A marketplace suffix is never removed implicitly.
+const StoreMonitor=(()=>{
+ const clean=v=>String(v??'').replace(/\s+/g,' ').trim(),norm=v=>clean(v).toLowerCase(),site=v=>clean(v||'US').toUpperCase();
+ const key=(s,n)=>site(s)+'|'+norm(n),id=r=>String(r?.asin||'').toUpperCase();
+ function profile(w,s,n,create=false){
+  s=site(s);n=clean(n);w.storeProfiles||={};const direct=w.storeProfiles[key(s,n)];if(direct)return direct;
+  const hit=Object.values(w.storeProfiles).find(p=>p&&site(p.site)===s&&[p.name,...(p.aliases||[])].some(a=>norm(a)===norm(n)));
+  if(hit||!create||!n)return hit||null;
+  return w.storeProfiles[key(s,n)]={name:n,site:s,aliases:[],sellerIds:[]};
+ }
+ function canonical(w,s,n){return profile(w,s,n)?.name||clean(n);}
+ function addLink(w,a,s,n,enabled=true){
+  n=canonical(w,s,n);if(!n)return null;s=site(s);w.managedLinks||=[];const p=profile(w,s,n,true);
+  let link=w.managedLinks.find(l=>id(l)===a&&site(l.site)===s&&norm(canonical(w,s,l.store))===norm(p.name));
+  if(!link){link={asin:a,site:s,store:p.name,enabled:!!enabled};w.managedLinks.push(link);}return link;
+ }
+ function ensure(w){
+  if(!w.storeProfiles||typeof w.storeProfiles!=='object'||Array.isArray(w.storeProfiles))w.storeProfiles={};
+  if(!Array.isArray(w.managedLinks))w.managedLinks=[];
+  if(!Array.isArray(w.storeAssignments))w.storeAssignments=[];
+  for(const [a,p] of Object.entries(w.products||{}))if(p&&clean(p.store))addLink(w,a,p.site,p.store,true);
+  for(const r of [...(w.baseRows||[]),...(w.added||[])]){const p={...r,...w.patches?.[r.id]};if(p._deleted)continue;const a=id(p),s=site(p.site||w.products?.[a]?.site),n=clean(p.managementStore||p.store);if(a&&n)addLink(w,a,s,n,norm(n)===norm(w.products?.[a]?.store));}
+  return w;
+ }
+ function links(w,a,s){s=site(s);return (w.managedLinks||[]).filter(l=>id(l)===a&&site(l.site)===s);}
+ function managed(w,r){
+  if(!r)return '';const a=id(r)||w.activeAsin,p=w.products?.[a]||{},s=site(r.site||p.site);
+  if(clean(r.managementStore))return canonical(w,s,r.managementStore);
+  const assignment=(w.storeAssignments||[]).filter(x=>id(x)===a&&site(x.site)===s&&x.start<=r.date&&(!x.end||x.end>=r.date)).sort((a,b)=>b.start.localeCompare(a.start))[0];
+  return canonical(w,s,assignment?.store||r.store||p.store||'');
+ }
+ function seller(w,s,n,value){
+  const p=profile(w,s,n)||{name:clean(n),aliases:[],sellerIds:[]},v=typeof value==='object'&&value?value:{name:value};
+  const sellerId=clean(v.sellerId||v.sellerID||v.id||v.merchantId),name=clean(v.name||v.sellerName||v.merchant);
+  if(sellerId&&(p.sellerIds||[]).length)return p.sellerIds.some(x=>norm(x)===norm(sellerId));
+  return !!name&&[p.name,...(p.aliases||[])].some(x=>norm(x)===norm(name));
+ }
+ function saveProfile(w,s,n,aliases=[],sellerIds=[]){
+  n=clean(n);if(!n||n.length>80)throw Error('请填写1至80字的管理店铺名称。');s=site(s);
+  const unique=list=>[...new Map(list.map(clean).filter(Boolean).map(v=>[norm(v),v])).values()];
+  aliases=unique(aliases).filter(a=>norm(a)!==norm(n));sellerIds=unique(sellerIds);
+  if(aliases.length>30||sellerIds.length>30||[...aliases,...sellerIds].some(v=>v.length>160))throw Error('店铺别名或Seller ID过多或过长。');
+  for(const other of Object.values(w.storeProfiles||{}))if(site(other.site)===s&&norm(other.name)!==norm(n)&&[other.name,...(other.aliases||[])].some(v=>[n,...aliases].some(a=>norm(a)===norm(v))))throw Error('此名称或别名已属于店铺 '+other.name+'，请先修改原映射。');
+  return w.storeProfiles[key(s,n)]={name:n,site:s,aliases,sellerIds};
+ }
+ function assign(w,{asin,site:s,store,start,today=start}){
+  ensure(w);s=site(s);store=canonical(w,s,store);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||Number.isNaN(Date.parse(start+'T00:00:00Z')))throw Error('请填写生效日期。');
+  const previous=managed(w,{asin,site:s,date:start}),end=new Date(Date.parse(start+'T12:00:00Z')-86400000).toISOString().slice(0,10);
+  // Legacy records without a store must keep their pre-switch management identity.
+  w.patches||={};for(const r of [...(w.baseRows||[]),...(w.added||[])]){const row={...r,...w.patches[r.id]};if(id(row)===asin&&site(row.site||w.products?.[asin]?.site)===s&&row.date<start&&!clean(row.store)&&!clean(row.managementStore)&&previous)w.patches[r.id]={...(w.patches[r.id]||{}),managementStore:previous};}
+  w.storeAssignments=w.storeAssignments.filter(x=>!(id(x)===asin&&site(x.site)===s&&x.start>=start));
+  for(const x of w.storeAssignments)if(id(x)===asin&&site(x.site)===s&&(!x.end||x.end>=start))x.end=end;
+  w.storeAssignments.push({asin,site:s,store,start});
+  const immediate=start<=today;
+  if(immediate)for(const link of links(w,asin,s))link.enabled=norm(link.store)===norm(store);
+  const next=addLink(w,asin,s,store,immediate);if(immediate)next.enabled=true;
+  if(immediate&&w.products?.[asin])w.products[asin].store=store;return {previous,store,start,immediate};
+ }
+ function shared(rows,w,{asin,site:s}={}){
+  s=site(s||w.products?.[asin]?.site);const map=new Map();
+  for(const r of rows){if(asin&&id(r)!==asin||site(r.site||w.products?.[id(r)]?.site)!==s)continue;
+   const status=r.status==='plan'||String(r.note||'').includes('计划')?'plan':r.status==='pending'?'pending':'actual',k=id(r)+'|'+r.date+'|'+status,old=map.get(k);
+   if(!old||String(r.sourceTime||'')>=String(old.sourceTime||''))map.set(k,r);
+  }return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+ }
+ function inherited(w,row,selected){return !!row&&!!selected&&norm(managed(w,row))!==norm(canonical(w,site(row.site||w.products?.[id(row)]?.site),selected));}
+ return {clean,norm,site,key,profile,canonical,addLink,ensure,links,managed,seller,saveProfile,assign,shared,inherited};
+})();
+function managedStore(row){return StoreMonitor.managed(state,row);}
+function storeProfile(site,store){return StoreMonitor.profile(state,site,store);}
+function storeMatches(site,expected,seller){return StoreMonitor.seller(state,site,expected,seller);}
+function storeLinks(asin,site){return StoreMonitor.links(state,asin,site);}
+
+// Extend the existing save envelope and dirty detection; no separate browser cache.
+for(const key of ['storeProfiles','managedLinks','storeAssignments'])if(!SHARED_KEYS.includes(key))SHARED_KEYS.push(key);
+const storesOriginalDefaults=defaultWorkspace;
+defaultWorkspace=function(...args){return StoreMonitor.ensure(storesOriginalDefaults(...args));};
+const storesOriginalRestore=restore;
+restore=function(...args){return StoreMonitor.ensure(storesOriginalRestore(...args));};
+StoreMonitor.ensure(state);
+// GitHub keeps price rows in CSV. Preserve both the captured store and the
+// independently edited daily management store through publish/reload.
+for(const key of ['store','managementStore'])if(!recordFields.includes(key))recordFields.push(key);
+const storesOriginalCsvParse=parseScheduleCsv;
+parseScheduleCsv=function(...args){const result=storesOriginalCsvParse(...args),headers=result.headers.map(h=>String(h).replace(/\s/g,'').toLowerCase()),management=headers.indexOf('管理店铺'),raw=headers.findIndex(h=>['店铺','店铺名称','store','storename'].includes(h));
+ for(let i=0;i<result.rows.length;i++){const cells=result.matrix[i+1]||[];if(management>=0&&String(cells[management]||'').trim())result.rows[i].managementStore=String(cells[management]).trim();if(raw>=0&&String(cells[raw]||'').trim())result.rows[i].store=String(cells[raw]).trim();}return result;};
+const storesOriginalCsv=workspaceCsv;
+workspaceCsv=function(s){const csv=storesOriginalCsv(s),rows=effectiveRows(s),matrix=csvMatrix(csv);if(!matrix.length)return csv;let changed=false;const headers=matrix[0];
+ for(const [field,label] of [['store','店铺'],['managementStore','管理店铺']]){let col=headers.findIndex(h=>String(h).trim()===label);if(col<0&&!rows.some(r=>String(r[field]||'').trim()))continue;if(col<0){col=headers.length;headers.push(label);changed=true;}
+  for(let i=0;i<rows.length;i++){const cells=matrix[i+1]||[];while(cells.length<headers.length)cells.push('');const value=String(rows[i][field]||'');if(String(cells[col]||'')!==value){cells[col]=value;changed=true;}matrix[i+1]=cells;}
+ }if(!changed)return csv;const escape=v=>/[",\r\n]/.test(String(v??''))?'"'+String(v??'').replaceAll('"','""')+'"':String(v??''),newline=csv.includes('\r\n')?'\r\n':'\n';return '\uFEFF'+matrix.map(row=>row.map(escape).join(',')).join(newline)+newline;};
+const storesOriginalBusiness=businessFingerprint;
+businessFingerprint=function(s){return storesOriginalBusiness(s)+'|stores:'+JSON.stringify([s.storeProfiles||{},s.managedLinks||[],s.storeAssignments||[]]);};
+const storesOriginalValidation=validateWorkspace;
+validateWorkspace=function(s){
+ storesOriginalValidation(s);
+ for(const key of ['managedLinks','storeAssignments'])if(s[key]!==undefined&&(!Array.isArray(s[key])||s[key].length>4000))throw Error('店铺管理记录格式无效。');
+ if(s.storeProfiles!==undefined&&(!s.storeProfiles||typeof s.storeProfiles!=='object'||Array.isArray(s.storeProfiles)||Object.keys(s.storeProfiles).length>1000))throw Error('店铺匹配设置格式无效。');
+ for(const p of Object.values(s.storeProfiles||{}))if(!p||typeof p.name!=='string'||p.name.length>80||!Array.isArray(p.aliases)||!Array.isArray(p.sellerIds)||[...p.aliases,...p.sellerIds].some(v=>typeof v!=='string'||v.length>160))throw Error('店铺名称、别名或Seller ID格式无效。');
+ for(const link of s.managedLinks||[])if(!validAsin(link.asin)||typeof link.store!=='string'||link.store.length>80||typeof link.enabled!=='boolean')throw Error('店铺ASIN链接格式无效。');
+ for(const item of s.storeAssignments||[])if(!validAsin(item.asin)||!validDate(item.start)||item.end!==undefined&&(!validDate(item.end)||item.end<item.start)||typeof item.store!=='string'||!item.store||item.store.length>80)throw Error('店铺生效日期格式无效。');
+ for(const r of [...(s.baseRows||[]),...(s.added||[]),...Object.values(s.patches||{})])if(r.managementStore!==undefined&&(typeof r.managementStore!=='string'||r.managementStore.length>80))throw Error('每日管理店铺名称无效。');
+};
+const storesSite=row=>StoreMonitor.site(row?.site||state.products?.[row?rowAsin(row):state.activeAsin]?.site);
+const storesSelected=()=>typeof salesStore==='function'?salesStore():String(state.products?.[state.activeAsin]?.store||'');
+const storesEditable=()=>maintenance&&!(typeof LOCAL_FROZEN!=='undefined'&&LOCAL_FROZEN)&&!publishing;
+const storesDay=site=>new Intl.DateTimeFormat('en-CA',{timeZone:({US:'America/Los_Angeles',CA:'America/Los_Angeles',UK:'Europe/London',ES:'Europe/Madrid',FR:'Europe/Paris',IT:'Europe/Rome'}[site]||'Europe/Berlin'),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+if(typeof rowStore==='function')rowStore=managedStore;
+focusRows=function(){return StoreMonitor.shared(allRows(),state,{asin:state.activeAsin,site:storesSite()});};
+filteredRows=function(){const range=currentRange();return StoreMonitor.shared(allRows().filter(r=>state.selectedAsins.includes(rowAsin(r))),state,{site:storesSite()}).filter(r=>r.date>=range.start&&r.date<=range.end&&(state.status==='all'||recordStatus(r)===state.status)&&(state.activityFilter==='all'||activityLabel(r)===state.activityFilter));};
+
+if(typeof syncImportedStores==='function'){
+ const original=syncImportedStores;syncImportedStores=function(rows,products){original(rows,products);if(products===state.products){
+  for(const [asin,p] of Object.entries(products)){const timeline=(state.storeAssignments||[]).filter(a=>a.asin===asin&&StoreMonitor.site(a.site)===StoreMonitor.site(p.site)&&a.start<=storesDay(StoreMonitor.site(p.site))&&(!a.end||a.end>=storesDay(StoreMonitor.site(p.site)))).sort((a,b)=>b.start.localeCompare(a.start));if(timeline.length)p.store=timeline[0].store;}
+  StoreMonitor.ensure(state);
+ }};
+}
+if(typeof salesForPrice==='function'){
+ salesForPrice=function(row){if(!row||recordStatus(row)!=='actual')return null;return salesAll().filter(s=>s.asin===rowAsin(row)&&StoreMonitor.site(s.site)===storesSite(row)&&StoreMonitor.norm(StoreMonitor.canonical(state,s.site,s.store))===StoreMonitor.norm(storesSelected())&&s.date===row.date).sort((a,b)=>String(b.sourceTime||'').localeCompare(String(a.sourceTime||'')))[0]||null;};
+ salesPriceForDay=function(day){return focusRows().filter(r=>r.date===day&&recordStatus(r)==='actual').sort((a,b)=>String(b.sourceTime||'').localeCompare(String(a.sourceTime||'')))[0]||null;};
+ salesSelected=function(){if(['plan','pending'].includes(state.status))return [];const range=currentRange();return salesAll().filter(s=>s.asin===state.activeAsin&&StoreMonitor.site(s.site)===storesSite()&&StoreMonitor.norm(StoreMonitor.canonical(state,s.site,s.store))===StoreMonitor.norm(storesSelected())&&s.date>=range.start&&s.date<=range.end&&(state.activityFilter==='all'||activityLabel(salesPriceForDay(s.date)||{})===state.activityFilter)).sort((a,b)=>a.date.localeCompare(b.date));};
+ dailySeries=function(){const range=currentRange(),identity=dailyIdentity(),prices=focusRows(),byId=new Map(prices.map(p=>[p.id,p])),sales=salesAll().filter(s=>StoreMonitor.site(s.site)===identity.site&&StoreMonitor.norm(StoreMonitor.canonical(state,s.site,s.store))===StoreMonitor.norm(identity.store)).map(s=>({...s,store:identity.store}));return DailyCore.dailyRows(range.start,range.end,prices.map(p=>({...p,site:identity.site,store:identity.store,_sharedPriceId:p.id})),sales,identity,salesToday()).map(d=>({...d,price:d.price?byId.get(d.price._sharedPriceId)||d.price:null}));};
+}
+if(typeof offerHealth==='function'){
+ const original=offerHealth;offerHealth=function(row){const result=original(row);if(!result.verified)return result;
+  const seller=row.sellerObservation||row.raw?.sellerObservation||{name:row.raw?.merchant||result.sellerName},expected=managedStore(row),name=String(seller.name||result.sellerName||''),sellerId=seller.sellerId||seller.sellerID||seller.id||seller.merchantId;
+  const status=!expected?'not-configured':!name&&!sellerId?'unconfirmed':storeMatches(storesSite(row),expected,seller)?'matched':'mismatch',issues=result.issues.filter(i=>!i.code.startsWith('buybox-'));
+  if(status==='mismatch')issues.push({code:'buybox-mismatch',title:'请确认购物车',text:'售卖店铺：'+(name||sellerId)+'；管理店铺：'+expected});
+  else if(status==='unconfirmed'&&(row.sellerObservation||row.raw?.sellerObservation))issues.push({code:'buybox-unconfirmed',title:'购物车卖家未识别',text:'未读取到 Sold by，请核对购物车卖家'});
+  return {...result,issues,sellerStatus:status,sellerName:name,expectedStore:expected};
+ };
+}
+
+function storesKnown(site=storesSite()){
+ return [...new Map([...(state.managedLinks||[]).filter(l=>StoreMonitor.site(l.site)===site).map(l=>l.store),...Object.values(state.products||{}).filter(p=>StoreMonitor.site(p.site)===site).map(p=>p.store)].filter(Boolean).map(s=>[StoreMonitor.norm(s),s])).values()].sort();
+}
+function storesDatalist(){let list=$('pw-stores-options');if(!list){root.insertAdjacentHTML('beforeend','<datalist id="pw-stores-options"></datalist>');list=$('pw-stores-options');}list.innerHTML=storesKnown().map(s=>`<option value="${escapeHtml(s)}"></option>`).join('');}
+function storesDecorateRecords(){
+ const host=$('pw-records');if(!host)return;storesDatalist();const byId=new Map(allRows().map(r=>[r.id,r])),table=host.querySelector('table'),editable=storesEditable();
+ if(table){const head=table.querySelector('thead tr');let storeCol=[...(head?.children||[])].findIndex(th=>['店铺','管理店铺'].includes(th.textContent.trim()));
+  if(head&&storeCol<0){const dateCol=[...head.children].findIndex(th=>th.textContent.trim()==='日期');storeCol=dateCol>=0?dateCol+1:1;head.children[storeCol]?.insertAdjacentHTML('beforebegin','<th data-stores-column>管理店铺</th>');}
+  for(const tr of table.querySelectorAll('tbody tr')){const row=byId.get(tr.dataset.record);if(!row){if(tr.children.length===1){const cell=tr.children[0];cell.colSpan=Math.max(cell.colSpan,head.children.length);}else if(!tr.querySelector('.pw-stores-cell')){const cell=document.createElement('td');cell.className='pw-stores-cell';cell.textContent='—';tr.children[storeCol]?.before(cell);}continue;}const store=managedStore(row),gray=StoreMonitor.inherited(state,row,storesSelected());tr.classList.toggle('pw-store-inherited',gray);tr.dataset.managementStoreName=store;tr.title=gray?'共享价格历史 · 此日管理店铺：'+store:'';
+   let cell=tr.querySelector('.pw-stores-cell,.pw-store-cell');if(!cell){cell=document.createElement('td');tr.children[storeCol]?.before(cell);}cell.className='pw-stores-cell';cell.innerHTML=editable?`<span class="pw-stores-inline"><input type="text" data-stores-record="${escapeHtml(row.id)}" value="${escapeHtml(store)}" list="pw-stores-options" aria-label="${row.date} 管理店铺" maxlength="80"><button class="pw-quiet-button" data-stores-switch="${escapeHtml(row.id)}">切换</button></span>`:`<span class="pw-stores-readonly" title="${escapeHtml(store)}">${escapeHtml(store||'—')}</span>`;
+  }
+ }
+ for(const item of host.querySelectorAll('.pw-calendar-day[data-edit]')){const row=byId.get(item.dataset.edit);if(!row)continue;item.classList.toggle('pw-store-inherited',StoreMonitor.inherited(state,row,storesSelected()));item.title=[item.title,'管理店铺：'+managedStore(row)].filter(Boolean).join(' · ');}
+}
+const storesOriginalRecords=renderRecords;
+renderRecords=function(...args){const result=storesOriginalRecords(...args);storesDecorateRecords();return result;};
+if(typeof salesFilters==='function'){
+ const original=salesFilters;salesFilters=function(...args){const chosen=state.salesStore,result=original(...args),select=$('pw-sales-store');if(!select)return result;
+  const known=storesKnown();if(chosen&&known.includes(chosen))state.salesStore=chosen;const selected=storesSelected();select.innerHTML=known.map(s=>option(s,s,selected)).join('');
+  const choices=Object.entries(state.products||{}).filter(([asin,p])=>!p.archived&&storeLinks(asin,p.site).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(selected)));
+  $('pw-sales-asin-options').innerHTML=choices.map(([asin,p])=>`<option value="${asin}">${escapeHtml(p.name||'')} · ${escapeHtml(p.site||'')}</option>`).join('');return result;
+ };
+}
+
+// Daily edits change management identity only; seller observations stay intact.
+const storesOriginalEditor=openEditor;
+openEditor=function(id,...args){const result=storesOriginalEditor(id,...args),host=$('pw-editor'),row=allRows().find(r=>r.id===id),old=$('pw-edit-store');if(old)old.closest('label').hidden=true;
+ storesDatalist();host.querySelector('#pw-stores-editor')?.remove();host.querySelector('.pw-editor-fields')?.insertAdjacentHTML('beforeend',`<label id="pw-stores-editor">管理店铺<input id="pw-stores-edit-name" value="${escapeHtml(row?managedStore(row):storesSelected())}" list="pw-stores-options" maxlength="80" aria-label="编辑管理店铺" ${storesEditable()?'':'disabled'}>${row?`<button type="button" class="pw-quiet-button" data-stores-switch="${escapeHtml(row.id)}" ${storesEditable()?'':'disabled'}>确认从该日切换店铺</button>`:''}</label>`);return result;};
+const storesOriginalApply=applyEditor;
+applyEditor=function(...args){const prior=editorId,store=$('pw-stores-edit-name')?.value.trim(),before=new Set(allRows().map(r=>r.id)),result=storesOriginalApply(...args);
+ if(!storesEditable()||$('pw-editor')?.open||!store)return result;const row=prior?allRows().find(r=>r.id===prior):allRows().find(r=>!before.has(r.id));if(row){updateRecord(row.id,'managementStore',StoreMonitor.canonical(state,storesSite(row),store));StoreMonitor.addLink(state,rowAsin(row),storesSite(row),store,false);renderAll();persist('修改每日管理店铺');}return result;};
+
+let storesDialogContext=null;
+function storesOpenDialog({asin=state.activeAsin,row=null,store='',mode='switch'}={}){
+ if(!storesEditable()){alertMessage('请先点击“开始编辑”。');return;}const product=state.products?.[asin]||{},site=StoreMonitor.site(row?.site||product.site),current=row?managedStore(row):product.store||'',name=store||current,p=storeProfile(site,name)||{aliases:[],sellerIds:[]},seller=row?.sellerObservation||row?.raw?.sellerObservation||{},start=row?.date||(typeof salesToday==='function'?salesToday():TODAY);
+ storesDialogContext={asin,site,rowId:row?.id,mode};if(!$('pw-stores-dialog'))root.insertAdjacentHTML('beforeend','<dialog id="pw-stores-dialog" class="pw-upgrade-dialog" aria-label="管理店铺设置" hidden></dialog>');
+ showX('pw-stores-dialog',`<div class="pw-detail-head"><h2>${mode==='profile'?'店铺名称匹配':'确认切换管理店铺'}</h2><button class="pw-quiet-button" data-stores-close>关闭</button></div><div class="pw-stores-form"><label>管理店铺<input id="pw-stores-canonical" value="${escapeHtml(name)}" maxlength="80" list="pw-stores-options" ${mode==='profile'?'readonly':''}></label>${mode==='switch'?`<label>生效日期<input id="pw-stores-start" type="date" value="${start}"></label>`:''}<label class="pw-stores-wide">前台店铺名称 / 别名<input id="pw-stores-aliases" value="${escapeHtml(p.aliases.join('，'))}" placeholder="如 topdonline；多个用逗号分开" maxlength="2000"></label><label class="pw-stores-wide">Seller ID<input id="pw-stores-ids" value="${escapeHtml(p.sellerIds.join('，'))}" placeholder="选填；多个用逗号分开" maxlength="2000"></label></div>${row?`<p class="pw-stores-evidence">本次前台卖家：${escapeHtml(seller.name||row.raw?.merchant||'未识别')}${seller.sellerId?' · '+escapeHtml(seller.sellerId):''}</p>`:''}${mode==='switch'?`<p class="pw-stores-summary">${escapeHtml(asin)} · ${site}：保留价格历史；旧店铺任务暂停，新店铺任务启用。</p>`:''}<p id="pw-stores-error" class="pw-warn" role="alert"></p><div class="pw-stores-actions"><button class="pw-button" data-stores-close>取消</button><button class="pw-button pw-primary" data-stores-save>${mode==='profile'?'保存匹配':'确认切换'}</button></div>`);
+}
+async function storesCommitDialog(){
+ if(!storesEditable()||!storesDialogContext)return;const ctx=storesDialogContext,store=$('pw-stores-canonical').value.trim(),split=value=>value.split(/[,，;；\n]/).map(v=>v.trim()).filter(Boolean),start=$('pw-stores-start')?.value;
+ if(ctx.mode==='switch'&&!validDate(start))throw Error('请选择有效的生效日期。');
+ StoreMonitor.saveProfile(state,ctx.site,store,split($('pw-stores-aliases').value),split($('pw-stores-ids').value));
+ if(ctx.mode==='switch'){StoreMonitor.assign(state,{...ctx,store,start,today:storesDay(ctx.site)});if(ctx.rowId)updateRecord(ctx.rowId,'managementStore',store);if(ctx.asin===state.activeAsin)state.salesStore=store;}
+ if(typeof planHealthCache!=='undefined')planHealthCache=null;persist('确认管理店铺');
+ // The backend task must follow the successful project CAS, never precede it.
+ if(typeof localWriteProject==='function'&&typeof localConnected!=='undefined'&&localConnected){await localWriteProject();if(localChanged())await localWriteProject();if(localChanged())throw Error('仍有未保存修改，请再次确认。');
+  if(ctx.mode==='switch'&&typeof autoRequest==='function')try{await autoRequest('link-store',{asin:ctx.asin,site:ctx.site,store,start,effectiveDate:start,postalCode:state.products?.[ctx.asin]?.deliveryPostalCode});if(typeof autoRefreshStatus==='function')await autoRefreshStatus();}catch(error){throw Error('店铺已保存，采集任务未完成同步：'+error.message+'。请再次确认重试。');}
+ }
+ closeX('pw-stores-dialog');if($('pw-editor')?.open){$('pw-editor').close();$('pw-editor').hidden=true;}renderAll();if($('pw-products-dialog')?.open&&typeof gridRenderBody==='function')gridRenderBody();
+}
+function storesDecorateProducts(){
+ const host=$('pw-products-dialog');if(!host)return;storesDatalist();for(const input of host.querySelectorAll('[data-management-store]')){const asin=input.dataset.managementStore;input.removeAttribute('data-management-store');input.dataset.storesDefault=asin;input.setAttribute('list','pw-stores-options');const cell=input.closest('td');if(!cell)continue;cell.classList.add('pw-stores-product-cell');
+  cell.querySelector('.pw-stores-profile-button')?.remove();cell.insertAdjacentHTML('beforeend',`<button class="pw-quiet-button pw-stores-profile-button" data-stores-profile="${escapeHtml(asin)}" ${storesEditable()?'':'disabled'}>名称匹配</button>`);
+  const links=storeLinks(asin,state.products[asin]?.site);if(links.length>1)cell.insertAdjacentHTML('beforeend',`<span class="pw-stores-links">${links.map(l=>`<span class="${l.enabled?'':'is-paused'}">${escapeHtml(l.store)}</span>`).join('')}</span>`);
+ }
+ const sel=$('pw-grid-store');if(sel){sel.innerHTML=option('*','全部店铺',gridStore)+storesKnown().map(s=>option(s,s,gridStore)).join('');}
+}
+if(typeof gridProducts==='function')gridProducts=function(){const q=gridSearch.toLowerCase();return productAsins(state).filter(asin=>{const p=state.products[asin],links=storeLinks(asin,p.site);return(gridStore==='*'||links.some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(gridStore)))&&(gridSite==='*'||StoreMonitor.site(p.site)===gridSite)&&(!q||[asin,p.name,p.site,...links.map(l=>l.store)].join(' ').toLowerCase().includes(q));});};
+if(typeof gridRenderBody==='function'){const original=gridRenderBody;gridRenderBody=function(...args){const result=original(...args);storesDecorateProducts();return result;};}
+if(typeof renderProducts==='function'){const original=renderProducts;renderProducts=function(...args){const result=original(...args);storesDecorateProducts();return result;};}
+
+if(typeof compactProducts==='function'){
+ compactProducts=function(store=null){return productAsins(state).filter(asin=>!state.products[asin].archived&&(store===null||storeLinks(asin,state.products[asin].site).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(store))));};
+ compactStoreOptions=function(value){return storesKnown().map(s=>option(s,s,value)).join('');};
+ compactTaskRows=function(){return(autoStatus?.tasks||[]).filter(t=>StoreMonitor.norm(t.store||state.products[t.asin]?.store)===StoreMonitor.norm(compactStore)&&(!compactAsin||t.asin===compactAsin));};
+ compactChoose=function(asin=compactAsin||state.activeAsin){const products=compactProducts();if(!products.includes(asin))asin=products[0]||'';compactAsin=asin;const preferred=storesSelected();compactStore=storeLinks(asin,state.products[asin]?.site).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(preferred))?preferred:String(state.products[asin]?.store||'');};
+ autoTarget=function(value=$('pw-auto-asin')?.value){const asin=compactAsinValue(value);if(!state.products[asin])throw Error('请选择已有ASIN。');const p=state.products[asin];return {asin,site:p.site||'US',store:compactStore||p.store||'',postalCode:p.deliveryPostalCode||'10001'};};
+ compactInitialState=function(){const task=autoStatus?.tasks.find(t=>t.asin===compactAsin&&StoreMonitor.norm(t.store||state.products[t.asin]?.store)===StoreMonitor.norm(compactStore)),b=$('pw-initial-sales'),status=$('pw-initial-status');if(b){b.disabled=!maintenance||!!task?.salesInitialImported;b.textContent=task?.salesInitialImported?'领星90天已导入':'导入领星近90天销量';}if(status)status.textContent=task?.salesInitialImported?'首次导入已完成':'';};
+ compactAddOptions=function(){const q=($('pw-task-add-search')?.value||'').toLowerCase();$('pw-task-add-options').innerHTML=compactProducts(compactAddStore).filter(a=>[a,productName(a)].join(' ').toLowerCase().includes(q)).map(a=>{const active=autoStatus.tasks.some(t=>t.asin===a&&StoreMonitor.norm(t.store||state.products[a]?.store)===StoreMonitor.norm(compactAddStore));return `<label><input type="checkbox" data-stores-add-asin="${a}" ${active?'disabled':compactPickedAsins.has(a)?'checked':''}><span>${escapeHtml(compactProductOption(a))}</span>${active?'<small>已有任务</small>':''}</label>`;}).join('')||'<span>没有匹配的ASIN</span>';};
+ const original=autoRequest;autoRequest=async function(action,data={}){if(action==='task-save'&&!data.id&&!data.store)data={...data,store:compactStore||state.products[data.asin]?.store||''};const task=autoStatus?.tasks?.find(t=>t.id===data.id),result=await original(action,data);
+  if(action==='task-pause'&&task){const link=StoreMonitor.addLink(state,task.asin,task.site,task.store||state.products[task.asin]?.store,!!data.enabled);if(link)link.enabled=!!data.enabled;persist('修改店铺采集开关');}
+  return result;};
+ const originalTasks=autoTaskList;autoTaskList=function(...args){const result=originalTasks(...args);for(const tr of $('pw-auto-tasks')?.querySelectorAll('tbody tr')||[]){const id=tr.querySelector('[data-auto-id]')?.dataset.autoId,task=autoStatus?.tasks.find(t=>t.id===id);if(task){const cell=tr.children[1];cell?.insertAdjacentHTML('beforeend',`<small class="pw-stores-task-store">${escapeHtml(task.store||state.products[task.asin]?.store||'未填店铺')} · ${escapeHtml(task.site||'US')}</small>`);}}return result;};
+}
+
+window.addEventListener('change',event=>{
+ const el=event.target;if(el.dataset.storesRecord){event.stopImmediatePropagation();if(!storesEditable())return;const row=allRows().find(r=>r.id===el.dataset.storesRecord),name=el.value.trim();if(!row||!name){el.value=row?managedStore(row):'';return;}StoreMonitor.addLink(state,rowAsin(row),storesSite(row),name,false);updateRecord(row.id,'managementStore',StoreMonitor.canonical(state,storesSite(row),name));if(typeof planHealthCache!=='undefined')planHealthCache=null;renderAll();persist('修改每日管理店铺');return;}
+ if(el.dataset.storesDefault){event.stopImmediatePropagation();const asin=el.dataset.storesDefault,name=el.value.trim();if(name&&name!==state.products[asin]?.store)storesOpenDialog({asin,store:name});return;}
+ if(el.dataset.storesAddAsin){event.stopImmediatePropagation();el.checked?compactPickedAsins.add(el.dataset.storesAddAsin):compactPickedAsins.delete(el.dataset.storesAddAsin);return;}
+ if(el.id==='pw-sales-store'){event.stopImmediatePropagation();state.salesStore=el.value;const asin=productAsins(state).find(a=>!state.products[a].archived&&storeLinks(a,state.products[a].site).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(el.value)));if(asin&&!storeLinks(state.activeAsin,storesSite()).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(el.value)))changeProduct(state,asin);state.selectedAsins=[state.activeAsin];state.pageIndex=0;renderAll();return;}
+ if(el.id==='pw-sales-asin-search'){event.stopImmediatePropagation();const value=el.value.split('｜')[0].trim().toUpperCase(),p=state.products[value];if(p&&!p.archived&&storeLinks(value,p.site).some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(storesSelected()))){changeProduct(state,value);state.selectedAsins=[value];state.pageIndex=0;renderAll();}else{el.value=state.activeAsin;alertMessage('请选择当前店铺管理的ASIN。');}return;}
+},true);
+// New actions use their own data attributes to precede existing document delegates.
+window.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-stores-switch],[data-stores-profile],[data-stores-close],[data-stores-save]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();
+ if(button.hasAttribute('data-stores-close')){closeX('pw-stores-dialog');return;}
+ if(button.dataset.storesSwitch){const row=allRows().find(r=>r.id===button.dataset.storesSwitch);if(row)storesOpenDialog({asin:rowAsin(row),row,store:$('pw-stores-edit-name')?.value||managedStore(row)});return;}
+ if(button.dataset.storesProfile){const asin=button.dataset.storesProfile;storesOpenDialog({asin,store:state.products[asin]?.store,mode:'profile'});return;}
+ button.disabled=true;try{await storesCommitDialog();}catch(error){if($('pw-stores-error'))$('pw-stores-error').textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
+},true);
+if(typeof autoRequest==='function'){
+ // Existing task creation used ASIN alone; the store-specific controls use an
+ // independent attribute so an existing task in another store does not block it.
+ const oldSelect=autoSelectTasks;autoSelectTasks=function(...args){const r=oldSelect(...args),b=$('pw-auto-select')?.querySelector('[data-auto="confirm-add"]');if(b){b.removeAttribute('data-auto');b.dataset.storesConfirmAdd='';}return r;};
+ window.addEventListener('click',async event=>{const button=event.target.closest('[data-stores-confirm-add],[data-compact-sync="initial-sales"]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();button.disabled=true;
+  try{await autoSaveBeforeRun();if(button.hasAttribute('data-stores-confirm-add')){const asins=[...compactPickedAsins].filter(a=>!autoStatus.tasks.some(t=>t.asin===a&&StoreMonitor.norm(t.store||state.products[a]?.store)===StoreMonitor.norm(compactAddStore)));if(!asins.length)throw Error('请选择尚未添加任务的ASIN。');for(const asin of asins)await autoRequest('task-save',{...autoTarget(asin),store:compactAddStore});closeX('pw-auto-select');}
+   else{const target=autoTarget(),existing=autoStatus.tasks.find(t=>t.asin===target.asin&&t.site===target.site&&StoreMonitor.norm(t.store||state.products[t.asin]?.store)===StoreMonitor.norm(target.store)),task=existing||await autoRequest('task-save',target);await autoRequest('sales-sync',{id:task.id,initial:true});}await autoRefreshStatus();
+  }catch(error){const box=$('pw-auto-select')?.open?$('pw-auto-select-error'):$('pw-auto-error');if(box)box.textContent=error.message;else alertMessage(error.message);}finally{if(button.isConnected)button.disabled=false;}
+ },true);
+}
+
+// Reference evidence and pending work. Raw prices, sales and captures remain unchanged.
+const ReferenceCoverage = (() => {
+  const zone='America/Los_Angeles',checkpoints=[5,725,1435];
+  const stamp=value=>{const s=String(value||'');if(!s)return null;const ms=Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(s)?s:s.replace(' ','T')+'+08:00');return Number.isFinite(ms)?ms:null;};
+  const local=value=>{const ms=stamp(value);if(ms===null)return null;const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute),ms};};
+  const fingerprint=value=>{const s=JSON.stringify(value);let hash=2166136261;for(let i=0;i<s.length;i++){hash^=s.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(36)+':'+s.length;};
+  const offer=row=>parseMoney(row?.offerPrice)??parseMoney(row?.offer)??parseMoney(row?.nonPrime)??parseMoney(row?.list);
+  const methods=row=>/coupon|\bcode\b|优惠券|促销码|优惠码/i.test([row?.type,row?.event,row?.ruleId,...(row?.detectedActivities||[])].join(' '))||!!(row?.activityEvidence?.couponText||row?.activityEvidence?.codeText);
+  const price=row=>methods(row)?offer(row):parseMoney(row?.price)??offer(row);
+  const facts=row=>[row?.id||row?.snapshotId||'',row?.jobId||row?.captureId||'',row?.sourceTime||'',row?.capturedAt||'',row?.businessDate||row?.date||'',row?.source||'',row?.captureStatus||row?.status||'',row?.error||'',parseMoney(row?.price),offer(row),row?.type||'',row?.freshEvidence,row?.stale,row?.detectedActivities||[],row?.referenceEligible];
+  function classify(row,list,date){
+    const t=local(row?.sourceTime),failed=['failed','error'].includes(row?.captureStatus)||row?.ok===false||row?.status==='failed';
+    const stale=row?.freshEvidence===false||row?.referenceFresh===false||row?.stale===true||row?.sourceFresh===false;
+    const primary=/\b(BD|LD|PED)\b|黑五|会员日|直降/i.test([row?.type,...(row?.detectedActivities||[])].join(' '));
+    const matching=!failed&&!stale&&!primary&&referenceEqual(price(row),list);
+    return {row,time:t,failed,stale,matching,fresh:!!t&&t.date===date&&!stale&&!failed};
+  }
+  function day(date,rows,observations,list,confirmation){
+    const evidence=observations.filter(o=>(o.businessDate||local(o.sourceTime)?.date||o.date)===date),actual=rows.filter(r=>r.date===date&&recordStatus(r)==='actual');
+    // A current database row supplies useful legacy evidence, but never three checkpoints.
+    const combined=[...evidence];for(const r of actual)if(!combined.some(o=>o.sourceTime&&o.sourceTime===r.sourceTime&&price(o)===price(r)))combined.push(r);
+    const signature=fingerprint([Number(list),combined.map(facts).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))]);
+    const confirmed=confirmation?.signature===signature?confirmation:null;
+    const values=combined.map(o=>classify(o,list,date)),unique=new Map();
+    for(const item of values){const key=item.time?.ms??JSON.stringify(facts(item.row));const previous=unique.get(key);if(!previous||item.failed||item.stale)unique.set(key,item);}
+    const nodes=checkpoints.map(minute=>{const candidates=[...unique.values()].filter(v=>v.time&&v.time.date===date&&Math.abs(v.time.minute-minute)<=90).sort((a,b)=>Math.abs(a.time.minute-minute)-Math.abs(b.time.minute-minute)||b.time.ms-a.time.ms);const value=candidates[0];return {minute,label:String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'),state:!value?'missing':!value.fresh?'pending':value.matching?'valid':'invalid',observation:value?.row||null};});
+    const valid=nodes.filter(n=>n.state==='valid').length,contradictory=values.some(v=>v.fresh&&!v.matching),candidate=values.some(v=>v.matching)||actual.some(r=>referenceEqual(price(r),list));
+    let fraction=valid===3&&!contradictory?1:valid/3,status=valid===3&&!contradictory?'full':valid?'partial':candidate?'pending':values.some(v=>v.failed||v.stale)?'pending':'invalid';
+    if(contradictory&&fraction===1)fraction=2/3;
+    if(confirmed){fraction=confirmed.outcome==='invalid'?0:confirmed.coverage==='full'?1:Math.min(1439,Math.max(1,Number(confirmed.minutes)||720))/1440;status=confirmed.outcome==='invalid'?'invalid':confirmed.coverage==='full'?'full':'partial';}
+    return {date,signature,confirmed,invalidated:!!confirmation&&!confirmed,fraction,status,valid,nodes,candidate,contradictory,observations:combined,pending:!confirmed&&(candidate&&status!=='full'||values.some(v=>v.failed||v.stale)),manual:!!confirmed};
+  }
+  return {zone,checkpoints,stamp,local,fingerprint,offer,methods,price,facts,day};
+})();
+let monitorEvidence={key:'',version:null,observations:[],error:'',loading:false},monitorEvidenceRequest='',monitorReferenceCache=null;
+let monitorLiveCache=null;
+const monitorNumber=n=>Number((Number(n)||0).toFixed(2)).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const monitorSite=()=>typeof healthSite==='function'?healthSite():String(state.products?.[state.activeAsin]?.site||'US').toUpperCase();
+const monitorRows=()=>focusRows().filter(r=>String(r.site||monitorSite()).toUpperCase()===monitorSite());
+const monitorConfirmationKey=date=>state.activeAsin+'|'+monitorSite()+'|'+date;
+function monitorDay(date,rows=monitorRows(),list=state.listPrice){const observations=monitorEvidence.key.startsWith(state.activeAsin+'|'+monitorSite()+'|')?monitorEvidence.observations:[];return ReferenceCoverage.day(date,rows,observations,list,date<=healthToday()?state.referenceConfirmations?.[monitorConfirmationKey(date)]:null);}
+function monitorReferenceDays(rows,list,start,end){
+  const actual=rows.filter(r=>r.date>=start&&r.date<=end&&recordStatus(r)==='actual'),signature=ReferenceCoverage.fingerprint([actual.map(ReferenceCoverage.facts),list,start,end,monitorEvidence.version,monitorEvidence.key,state.referenceConfirmations||{}]);
+  if(!monitorReferenceCache?.entries)monitorReferenceCache={entries:new Map()};
+  if(monitorReferenceCache.entries.has(signature))return monitorReferenceCache.entries.get(signature);
+  const days=PlanHealth.dates(start,end).map(date=>monitorDay(date,actual,list));monitorReferenceCache.entries.set(signature,days);if(monitorReferenceCache.entries.size>8)monitorReferenceCache.entries.delete(monitorReferenceCache.entries.keys().next().value);return days;
+}
+function monitorEvidenceVersion(){return typeof autoStatus==='undefined'?null:autoStatus?.referenceEvidenceVersion??autoStatus?.monitoring?.evidenceVersion??autoStatus?.evidenceVersion??autoStatus?.databaseRevision??null;}
+async function monitorLoadEvidence(force=false){
+  if(typeof autoRequest!=='function'||typeof localConnected==='undefined'||!localConnected||planHealthFrozen)return;
+  const anchor=currentStats?.anchor||healthToday(),start=[addDays(anchor,-89),addDays(healthToday(),-89)].sort()[0],end=healthToday(),key=[state.activeAsin,monitorSite(),start,end].join('|'),version=monitorEvidenceVersion(),request=key+'|'+version;
+  if(!force&&(monitorEvidenceRequest===request||monitorEvidence.key===key&&monitorEvidence.version===version))return;
+  monitorEvidenceRequest=request;monitorEvidence.loading=true;
+  try{const result=await autoRequest('reference-evidence',{asin:state.activeAsin,site:monitorSite(),start,end});if(monitorEvidenceRequest!==request)return;monitorEvidence={key,version:result.version??version,observations:Array.isArray(result.observations)?result.observations:[],loading:false,error:''};planHealthCache=null;monitorReferenceCache=null;renderAll();}
+  catch(error){if(monitorEvidenceRequest===request){monitorEvidence.loading=false;monitorEvidence.error='参考价抓取明细暂时无法读取';}}
+}
+// Both promotional overlays use the displayed offer; transaction prices stay intact elsewhere.
+referenceRecordPrice=function(row){return ReferenceCoverage.price(row);};
+const monitorPreviousEventPrice=referenceEventPrice;
+referenceEventPrice=function(event,config){if(ReferenceCoverage.methods(event)||['reference-code','reference-coupon'].includes(event.ruleId))return parseMoney(event.nonPrime)??parseMoney(event.inputs?.G)??(String(event.ruleId).startsWith('reference-')?parseMoney(config.listPrice):null);return monitorPreviousEventPrice(event,config);};
+referenceDayPriceText=function(row){return ReferenceCoverage.methods(row)?'挂价 '+money(ReferenceCoverage.offer(row))+' · 优惠后 '+money(parseMoney(row.price)):money(parseMoney(row.price));};
+function monitorReferenceSource(rows,config,today,events=[]){
+  const actual=PlanHealth.daily(rows.filter(r=>r.date<=today&&recordStatus(r,today)==='actual'),today),coverage=monitorReferenceDays(rows,config.listPrice,addDays(today,-89),today),daily=new Map(coverage.filter(d=>d.fraction>0).map(d=>[d.date,{date:d.date,price:parseMoney(config.listPrice),source:'actual',weight:d.fraction,coverage:d}]));
+  const actualDates=new Set(actual.map(r=>r.date));
+  for(const event of events)if(event.selected!==false&&event.ok!==false&&validDate(event.start)&&validDate(event.end)&&event.end>=event.start&&daysBetween(event.start,event.end)<=366&&referenceEqual(referenceEventPrice(event,config),config.listPrice))for(const date of PlanHealth.dates(event.start,event.end))if((date>today||config.allowPastPlans)&&!actualDates.has(date))daily.set(date,{date,price:parseMoney(config.listPrice),source:'plan',weight:1,event});
+  return {matches:[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)),actualDates,coverage};
+}
+function monitorReferenceCount(matches,end){const hits=matches.filter(r=>r.date>=addDays(end,-89)&&r.date<=end),actual=hits.filter(r=>r.source==='actual').reduce((n,r)=>n+r.weight,0),planned=hits.filter(r=>r.source==='plan').reduce((n,r)=>n+r.weight,0);return {date:end,total:actual+planned,actual,planned,hits,deficit:Math.max(0,9-actual-planned),windowStart:addDays(end,-89),windowEnd:end};}
+projectReference=function(rows,events,config,start,end){
+  const today=config.today||healthToday(),source=monitorReferenceSource(rows,config,today,events),at=date=>monitorReferenceCount(source.matches,date),days=PlanHealth.dates(start,end).map(date=>{const d=at(date),b=at(addDays(date,-1));return {...d,before:b.total,beforeActual:b.actual,beforePlanned:b.planned};}),perEvent={};
+  for(const event of events){if(!validDate(event.start)||!validDate(event.end)||daysBetween(event.start,event.end)>366)continue;const before=at(addDays(event.start,-1)),finish=at(event.end),period=PlanHealth.dates(event.start,event.end).map(date=>({...at(addDays(date,-1)),date})),risks=referencePeriods(period,d=>d.total<9-.0001),min=period.length?Math.min(...period.map(d=>d.total)):0;perEvent[event.id]={before,finish,min,risks,risk:!!risks.length,first:risks[0]?.start||null,deficit:Math.max(0,9-min),gained:source.matches.filter(r=>r.source==='plan'&&r.date>=event.start&&r.date<=event.end).length};}
+  const current=at(addDays(start,-1)),risks=referencePeriods(days,d=>d.total<9-.0001);return {listPrice:parseMoney(config.listPrice),required:9,days,risks,current,finish:days.at(-1)||null,min:days.length?Math.min(...days.map(d=>d.total)):0,firstLoss:days.find((d,i)=>d.total<9-.0001&&(i?days[i-1].total:current.total)>=9-.0001)?.date||null,recovery:days.find(d=>d.total>=9-.0001)?.date||null,nextExpiry:source.matches.map(r=>addDays(r.date,90)).filter(d=>d>=start).sort()[0]||null,perEvent,missingPrice:parseMoney(config.listPrice)===null};
+};
+referenceReservations=function(rows,config,start,end){
+  if(!validDate(start)||!validDate(end)||daysBetween(start,end)>366||parseMoney(config.listPrice)===null||parseMoney(config.floor)>parseMoney(config.listPrice))return [];
+  const today=config.today||healthToday(),source=monitorReferenceSource(rows,config,today,config.referencePlans||[]),matched=new Map(source.matches.map(r=>[r.date,r.weight])),blocked=new Set(config.blockedReferenceDates||[]),dates=[];
+  for(const date of PlanHealth.dates(start,end)){const count=[...matched].filter(([d])=>d>=addDays(addDays(date,1),-89)&&d<=date).reduce((n,[,w])=>n+w,0);if(count<9-.0001&&!matched.has(date)&&!source.actualDates.has(date)&&!blocked.has(date)){matched.set(date,1);dates.push(date);}}
+  const groups=[];for(const date of dates){const last=groups.at(-1);if(last&&addDays(last.end,1)===date&&daysBetween(last.start,date)<90)last.end=date;else groups.push({id:'reference-fixed-'+date,ruleId:'reference-price',start:date,end:date,targetPrice:parseMoney(config.listPrice),selected:true,referenceMaintenance:true});}return groups;
+};
+PlanHealth.reference=function(rows,config,today,end,checked=[]){
+  const list=parseMoney(config.listPrice);if(list===null)return {missing:true,risks:[],days:[],reservations:[]};
+  const rejected=new Set(checked.filter(g=>!g.ok).flatMap(g=>g.rows.map(r=>r.id))),source=PlanHealth.daily(rows,today).filter(r=>!rejected.has(r.id)),plans=source.filter(r=>recordStatus(r,today)==='plan'&&r.date>=today).map(r=>({id:r.id,ruleId:phaseRecordRule(r)?.id,type:r.type,nonPrime:ReferenceCoverage.offer(r),_referenceRecordPrice:referenceRecordPrice(r),start:r.date,end:r.date,targetPrice:r.price})),base=monitorReferenceSource(source,config,today,plans),horizon=end>=today?end:addDays(today,90),days=PlanHealth.dates(today,horizon).map(date=>({...monitorReferenceCount(base.matches,date===today?today:addDays(date,-1)),date}));
+  const current=days[0],first=days.find(d=>d.total<9-.0001),recovery=days.find(d=>d.total>=9-.0001),promos=source.filter(r=>r.date>=today&&recordStatus(r,today)==='plan'&&isPromotion(r)&&!PlanHealth.isRef(phaseRecordRule(r)?.id)&&!['CODE','COUPON'].includes(String(r.type).toUpperCase())),earliest=addDays(today,Math.max(0,Math.ceil(9-current.actual))),plannedRecovery=!!first&&first.date===today&&recovery&&recovery.date<=(promos[0]?.date||earliest)&&recovery.hits.some(r=>r.source==='plan'),relevant=plannedRecovery?days.filter(d=>d.date>=recovery.date):days,risks=referencePeriods(relevant,d=>d.total<9-.0001),risk=risks[0],matched=new Map(base.matches.map(r=>[r.date,r.weight])),available=new Set();let canMeet=true;
+  if(risk)for(const check of relevant.filter(d=>d.total<9-.0001)){const deadline=check.date===today?today:addDays(check.date,-1),lower=addDays(deadline,-89);let needed=9-[...matched].filter(([d])=>d>=lower&&d<=deadline).reduce((n,[,v])=>n+v,0);for(let d=deadline;needed>.0001&&d>=today&&d>=lower;d=addDays(d,-1))if(!matched.has(d)&&!base.actualDates.has(d)&&!promos.some(r=>r.date===d)){available.add(d);matched.set(d,1);needed--;}if(needed>.0001)canMeet=false;}
+  const reservations=[...available].sort();return {missing:false,list,days,risks,current,recovery,plannedRecovery,first:risk?.start||null,latestStart:canMeet?reservations[0]||null:null,reservations,deficit:risk?.maxDeficit||0,canMeet,coverage:base.coverage};
+};
+const monitorPreviousDetection=getReferenceDetection;
+getReferenceDetection=function(rows,settings={}){const result=monitorPreviousDetection(rows,settings),coverage=monitorReferenceDays(rows,result.listPrice,addDays(result.anchor,-89),result.anchor),byDate=new Map(coverage.map(d=>[d.date,d]));result.days=result.days.map(r=>({...r,referenceCoverage:r.status==='actual'?byDate.get(r.date):null}));result.actualMatches=result.days.filter(r=>r.status==='actual'&&(byDate.get(r.date)?.fraction||0)>0);result.planMatches=result.days.filter(r=>r.status==='plan'&&referenceEqual(referenceRecordPrice(r),result.listPrice));result.matches=[...result.actualMatches,...result.planMatches];result.actualCoverage=coverage.reduce((n,d)=>n+d.fraction,0);result.totalCoverage=result.actualCoverage+result.planMatches.length;result.coverage=coverage;return result;};
+const monitorPreviousReference=renderReference;
+renderReference=function(...args){const value=monitorPreviousReference(...args),s=referenceDetection(),count=s.totalCoverage||0,full=s.coverage.filter(d=>d.status==='full').length,partial=s.coverage.filter(d=>d.status==='partial').length,pending=s.coverage.filter(d=>d.pending).length;
+  $('pw-reference-count-rule').textContent='美国日期 · 00:05 / 12:05 / 23:55；Coupon／CODE 按挂价匹配';
+  $('pw-reference-result').innerHTML=`<strong class="pw-days-value">${monitorNumber(count)}</strong><span class="pw-days-unit">估算天 / 9天${s.includePlans?' · 含计划':''}</span><span class="pw-day-status ${count>=9?'pw-good':'pw-warn'}">${count>=9?'估算覆盖已足够':'还差 '+monitorNumber(9-count)+' 天'}</span><span class="pw-small">完整 ${full} · 部分 ${partial} · 待确认 ${pending}${s.includePlans?' · 计划 '+s.planMatches.length:''}</span>`;
+  $('pw-reference-progress').style.width=Math.min(100,count/9*100)+'%';$('pw-reference-note').textContent='按采集节点估算维护时长，Amazon 是否认可需以后台为准。';
+  $('pw-reference-legend').innerHTML='<span><b class="pw-window-key pw-hit-key"></b>完整覆盖</span><span><b class="pw-window-key pw-monitor-partial-key"></b>部分覆盖</span><span><b class="pw-window-key pw-monitor-pending-key"></b>待确认</span><span><b class="pw-window-key pw-plan-hit-key"></b>计划</span>';
+  const map=new Map(s.coverage.map(d=>[d.date,d])),planned=new Set(s.planMatches.map(r=>r.date));for(const tile of $('pw-day-grid').querySelectorAll('[data-day]')){const day=map.get(tile.dataset.day);if(!day)continue;const plan=planned.has(day.date);tile.dataset.referenceStatus=plan?'plan':day.status;tile.style.setProperty('--reference-fraction',(day.fraction*100)+'%');tile.classList.toggle('hit',plan||day.status==='full');tile.classList.toggle('pw-reference-partial',!plan&&day.status==='partial');tile.classList.toggle('pw-reference-pending',!plan&&day.pending);tile.title=day.date+' · '+(plan?'计划匹配，尚未落实':monitorCoverageText(day))+' · 点击核实';tile.dataset.tooltip=tile.title;tile.setAttribute('aria-label',tile.title);}
+  if(selectedDay&&map.has(selectedDay))$('pw-day-selection').innerHTML=escapeHtml(selectedDay+' · '+monitorCoverageText(map.get(selectedDay)))+' <button class="pw-quiet-button" data-reference-day="'+selectedDay+'">查看 / 确认</button>';
+  return value;};
+function monitorCoverageText(day){return day.confirmed?(day.confirmed.outcome==='invalid'?'已确认不计入':'已确认'+(day.confirmed.coverage==='full'?'完整':'部分')+' · '+monitorNumber(day.fraction)+' 天'):day.status==='full'?'3个节点匹配 · 估算1天':day.status==='partial'?day.valid+'/3节点匹配 · 估算'+monitorNumber(day.fraction)+'天':day.pending?'记录待确认':'未匹配参考价';}
+const monitorPreviousMetrics=renderMetrics;
+renderMetrics=function(...args){const value=monitorPreviousMetrics(...args),s=referenceDetection(),foot=$('pw-metrics')?.querySelector('[data-metric="list"] .pw-metric-foot');if(foot){foot.textContent=monitorNumber(s.actualCoverage)+' / 9 估算天 · '+(s.actualCoverage>=9?'覆盖足够':'覆盖不足');foot.classList.toggle('pw-good',s.actualCoverage>=9);}return value;};
+const monitorPreviousMetricDetail=renderMetricDetail;
+renderMetricDetail=function(...args){if(selectedMetric==='list'&&healthMetricClick){healthMetricClick=false;const s=referenceDetection();monitorReferenceDialog(s.anchor);return;}return monitorPreviousMetricDetail(...args);};
+function monitorReferenceDialog(date){
+  healthDialog();const day=monitorDay(date),confirmed=day.confirmed;planHealthDialogItem={kind:'reference-evidence',date,day};
+  const rows=day.nodes.map(n=>`<tr><td>${n.label}</td><td class="${n.state==='valid'?'pw-good':n.state==='invalid'?'pw-health-red':''}">${({valid:'匹配',invalid:'不匹配',missing:'未采集',pending:'待确认'})[n.state]}</td><td>${n.observation?money(ReferenceCoverage.price(n.observation)):'—'}</td></tr>`).join('');
+  const evidence=day.observations.map(o=>{const t=ReferenceCoverage.local(o.sourceTime),failed=o.captureStatus==='failed';return `<div class="pw-reference-observation"><span>${escapeHtml(t?String(Math.floor(t.minute/60)).padStart(2,'0')+':'+String(t.minute%60).padStart(2,'0'):o.sourceTime||'未提供采集时刻')} · ${escapeHtml(o.source||'导入记录')}</span><span>${failed?'<b class="pw-health-red">采集失败</b>':money(ReferenceCoverage.price(o))+' · '+escapeHtml(o.type||'未标注')}${o.stale||o.freshEvidence===false?' · 时间较旧':''}</span>${o.error?'<details><summary>查看失败原因</summary><div>'+escapeHtml(monitorCaptureError(o.error))+'</div><small>'+escapeHtml(o.error)+'</small></details>':''}</div>`;}).join('')||'<p>没有可靠的采集时刻，需手动核实。</p>';
+  showX('pw-health-dialog',`<div class="pw-detail-head"><h2>${escapeHtml(date)} · 参考价覆盖</h2><button class="pw-quiet-button" data-health-close>关闭</button></div><div class="pw-reference-dialog-summary"><b>${escapeHtml(monitorCoverageText(day))}</b><span>List Price ${money(state.listPrice)} · 美国时间</span></div><table class="pw-reference-nodes"><thead><tr><th>检测节点</th><th>结果</th><th>挂价 / 参考价</th></tr></thead><tbody>${rows}</tbody></table><details class="pw-reference-raw"><summary>原始采集 ${day.observations.length} 条</summary>${evidence}</details><div class="pw-reference-confirm"><label>核实结果<select id="pw-reference-outcome" ${healthEdit()?'':'disabled'}>${option('valid','可以计入',confirmed?.outcome||'valid')}${option('invalid','不计入',confirmed?.outcome||'valid')}</select></label><label>覆盖范围<select id="pw-reference-coverage" ${healthEdit()?'':'disabled'}>${option('full','完整一天',confirmed?.coverage||'full')}${option('partial','部分时长',confirmed?.coverage||'full')}</select></label><label id="pw-reference-minutes-label" ${confirmed?.coverage==='partial'?'':'hidden'}>约多少小时<input id="pw-reference-hours" type="number" min="0.25" max="23.99" step="0.25" value="${(Number(confirmed?.minutes)||720)/60}" ${healthEdit()?'':'disabled'}></label><button class="pw-button pw-primary" data-reference-save ${healthEdit()?'':'disabled'}>确认并保存</button></div><p class="pw-small">新采集证据变化后需重新核实；此确认不代表 Amazon 已认可。</p><p id="pw-reference-save-error" class="pw-warn"></p>`);
+}
+function monitorCaptureError(message){const text=String(message||'');if(/login|sign.?in|登录|unauthor/i.test(text))return '登录已失效，请检查平台登录';if(/captcha|robot|验证码|验证/i.test(text))return '页面需要验证，请完成后重试';if(/timeout|timed out|超时/i.test(text))return '页面读取超时，请重试';if(/network|fetch|connect|net::|网络/i.test(text))return '网络连接失败，请检查网络';if(/no data|无数据|empty/i.test(text))return '未读取到价格，请核对日期与产品';return /[\u4e00-\u9fff]/.test(text)?text:'采集未完成，请重试或查看原始原因';}
+// Confirmation data travels with the project; raw capture evidence never does.
+if(!SHARED_KEYS.includes('referenceConfirmations'))SHARED_KEYS.push('referenceConfirmations');
+const monitorPreviousBusiness=businessFingerprint;businessFingerprint=function(s){return monitorPreviousBusiness(s)+'|'+JSON.stringify(s.referenceConfirmations||{});};
+const monitorPreviousContent=contentFingerprint;contentFingerprint=function(s){return monitorPreviousContent(s)+'|'+JSON.stringify(s.referenceConfirmations||{});};
+const monitorPreviousValidate=validateWorkspace;validateWorkspace=function(s){const result=monitorPreviousValidate(s),map=s.referenceConfirmations;if(map===undefined)return result;if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).length>10000)throw Error('参考价确认数据无效');for(const [key,v] of Object.entries(map))if(!/^[A-Z0-9]{10}\|[A-Z]{2}\|\d{4}-\d{2}-\d{2}$/.test(key)||!v||!['valid','invalid'].includes(v.outcome)||!['full','partial'].includes(v.coverage)||typeof v.signature!=='string'||v.signature.length>120||!Number.isFinite(Date.parse(v.confirmedAt))||v.coverage==='partial'&&(!Number.isFinite(v.minutes)||v.minutes<=0||v.minutes>=1440))throw Error('参考价确认格式无效');return result;};
+// Acknowledgement keys include actual capture identity, never wall-clock polling time.
+const monitorPreviousRecordFacts=issueRecordFacts;
+issueRecordFacts=function(row){const out=monitorPreviousRecordFacts(row);if(row&&row.source==='Amazon前台'&&row.date<=healthToday()&&recordStatus(row,healthToday())==='actual'){
+  const reference=parseMoney(state.productSettings?.[rowAsin(row)]?.listPrice)??parseMoney(state.listPrice),offer=ReferenceCoverage.offer(row),primary=/\b(BD|LD|PED)\b|黑五|会员日|直降/i.test([row.type,...(row.detectedActivities||[])].join(' ')),maintenance=!primary&&referenceEqual(offer,reference),seller=row.sellerObservation,expected=typeof managedStore==='function'?managedStore(row):String(row.store||state.products?.[rowAsin(row)]?.store||''),matches=typeof storeMatches==='function'?storeMatches(monitorSite(),expected,seller):String(expected).trim().toLowerCase()===String(seller?.name||'').trim().toLowerCase();
+  if(row.listPriceDisplay?.status==='missing'&&!maintenance&&!out.some(f=>f.code==='list-price-missing'))out.push({code:'list-price-missing',title:'List Price丢失',text:'前台未显示 List Price 划线价'});
+  if(expected&&seller?.name&&!matches&&!out.some(f=>f.code?.startsWith('buybox-')))out.push({code:'buybox-mismatch',title:'请确认购物车',text:'售卖店铺：'+seller.name+'；管理店铺：'+expected});
+  }
+  return out.filter((f,index)=>!out.slice(0,index).some(old=>old.code===f.code&&old.text===f.text)&&!(f.code==='activity-review'&&out.some(other=>other.code!=='activity-review'&&[other.text,other.title].filter(Boolean).some(text=>String(f.text||'').includes(text)))));
+};
+const monitorPreviousIssueToken=issueToken;
+issueToken=function(code,date,row,text){const original=monitorPreviousIssueToken(code,date,row,text);return ['missing-prices','missing-sales'].includes(code)?'missing-v2:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),date,code]):original+'|capture:'+JSON.stringify([row?.captureId||row?.jobId||'',row?.sourceTime||'',row?.capturedAt||'']);};
+const monitorPreviousConfirmationKey=healthConfirmationKey;
+healthConfirmationKey=function(group){const key=monitorPreviousConfirmationKey(group);return group.status==='actual'?key+'|capture:'+JSON.stringify(group.rows.map(r=>[r.sourceTime||'',r.captureId||r.jobId||''])):key;};
+const monitorPreviousIssueSave=issueSave;
+issueSave=function(entries,status){return monitorPreviousIssueSave(entries.filter(e=>!e.referenceDay),status);};
+function monitorLatestActual(){const today=healthToday();return PlanHealth.daily(healthScopedRows(),today).filter(r=>recordStatus(r,today)==='actual'&&r.date<=today&&r.sourceTime&&ReferenceCoverage.stamp(r.sourceTime)!==null).sort((a,b)=>ReferenceCoverage.stamp(b.sourceTime)-ReferenceCoverage.stamp(a.sourceTime))[0]||null;}
+function monitorLiveEvidence(){
+  const today=healthToday(),rows=healthScopedRows().filter(r=>r.date<=today&&recordStatus(r,today)==='actual'),byTime=new Map(rows.filter(r=>r.sourceTime).map(r=>[r.sourceTime,r])),observations=monitorEvidence.key.startsWith(state.activeAsin+'|'+monitorSite()+'|')?monitorEvidence.observations:[],candidates=[...rows];
+  const signature=ReferenceCoverage.fingerprint([today,healthStore(),rows.map(r=>[ReferenceCoverage.facts(r),r.listPriceDisplay,r.sellerObservation,r.planMismatch,r.plannedBefore,r.activityWarnings,r.watchIssues,r.reviewReason]),monitorEvidence.key,monitorEvidence.version,state.storeAssignments,state.storeProfiles,state.listPrice]);if(monitorLiveCache?.signature===signature)return monitorLiveCache.value;
+  for(const item of observations){const date=item.businessDate||ReferenceCoverage.local(item.sourceTime)?.date||item.date;if(!validDate(date)||date>today||item.captureStatus==='failed'||item.freshEvidence===false||item.referenceFresh===false||item.stale)continue;const existing=byTime.get(item.sourceTime),dailyRow=rows.find(r=>r.date===date);candidates.push({...item,...existing,asin:state.activeAsin,site:monitorSite(),date,id:existing?.id||dailyRow?.id||'capture-'+ReferenceCoverage.fingerprint(ReferenceCoverage.facts(item)),note:'实际'});}
+  const facts=new Map(candidates.map(r=>[r,issueRecordFacts(r)])),category=f=>f.code==='plan-mismatch'?'mismatch':f.code==='list-price-missing'?'list':f.code?.startsWith('buybox-')?'buybox':/^discount-/.test(f.code||'')||/叠加|企业购|sale price/i.test(f.text||'')?'stack':'review',reliable=(row,kind)=>{
+    const time=ReferenceCoverage.stamp(row.sourceTime);if(time===null||time>Date.now()+300000||row.date>today||row.captureStatus==='failed'||row.referenceFresh===false||row.stale)return false;
+    if(kind==='mismatch')return parseMoney(row.price)!==null;
+    if(row.source!=='Amazon前台')return false;
+    if(kind==='list')return ['present','missing'].includes(row.listPriceDisplay?.status);
+    if(kind==='buybox')return !!row.sellerObservation?.name&&row.sellerObservation?.status==='observed';
+    return Array.isArray(row.detectedActivities)&&parseMoney(row.offerPrice??row.list)!==null;
+  },active=[],latest={};
+  const rank=(a,b)=>(ReferenceCoverage.stamp(b.sourceTime)||0)-(ReferenceCoverage.stamp(a.sourceTime)||0)||b.date.localeCompare(a.date);
+  for(const kind of ['mismatch','list','buybox','stack','review']){
+    const trusted=candidates.filter(r=>reliable(r,kind)).sort(rank),fallback=candidates.filter(r=>facts.get(r).some(f=>category(f)===kind)).sort(rank),row=trusted[0]||fallback[0];if(!row)continue;latest[kind]=row;
+    for(const fact of facts.get(row).filter(f=>category(f)===kind))active.push({row,fact});
+  }
+  const value={active,latest};monitorLiveCache={signature,value};return value;
+}
+const monitorPreviousStackConfirmed=issueStackConfirmed;
+issueStackConfirmed=function(row){if(!row||recordStatus(row,healthToday())!=='actual')return monitorPreviousStackConfirmed(row);const group=PlanHealth.groups([row],healthToday())[0],value=group&&healthConfirmed(group);return !!(value&&['business','sale','existing'].every(k=>['cancelled','keep'].includes(value[k])));};
+const monitorPreviousIssueEntries=issueEntries;
+issueEntries=function(day){const entries=monitorPreviousIssueEntries(day).filter(e=>['missing-prices','missing-sales','pending-records'].includes(e.code)),live=monitorLiveEvidence();for(const {row,fact} of live.active)if(row.date===day.date){const code=fact.code==='plan-mismatch'?'mismatch-list':fact.code==='list-price-missing'?'offer-list-price':fact.code?.startsWith('buybox-')?'offer-buybox':'review-list';entries.push(issueEntry(code,day.date,row,fact.text,{factCode:fact.code}));}return entries;};
+const monitorPreviousBaseAlerts=healthBaseAlerts;
+healthBaseAlerts=function(){return monitorPreviousBaseAlerts().filter(a=>!['watch-alerts','watch','review','reference'].includes(a.to)&&!/巡检异常|重复优惠检查/.test(a.title||''));};
+function monitorDailyCards(snapshot){
+  const map=new Map(),live=monitorLiveEvidence(),put=(date,entry,item)=>{if(!validDate(date))return;if(!map.has(date))map.set(date,{id:'day-'+date,kind:'daily-date',date,dates:[date],title:date,entries:[],items:[],error:true});const card=map.get(date);if(entry&&!card.entries.some(e=>e.key===entry.key))card.entries.push(entry);if(item&&!card.items.some(i=>i.id===item.id))card.items.push(item);};
+  for(const a of healthBaseAlerts().filter(a=>!healthResolved(a))){if(a.entries?.length){for(const e of a.entries)if(!state.healthResolutions?.[e.key])put(e.date,e,null);}else put(healthAlertDate(a),null,{...a,id:'base-'+(a.to||a.title),kind:'base',date:healthAlertDate(a)});}
+  for(const item of snapshot.daily){if(item.kind==='stack'&&item.group.status==='actual')continue;if(item.kind==='stack'&&healthResolved(item))continue;put(item.date,null,item);}
+  const stackRow=live.latest.stack,stack=stackRow&&PlanHealth.stacking(stackRow,state.listPrice),stackGroup=stack&&PlanHealth.groups([stackRow],healthToday())[0];if(stackGroup&&!issueStackConfirmed(stackRow)){const item={id:'stack-'+stackGroup.id,kind:'stack',group:stackGroup,stack,date:stackRow.date,title:stackGroup.label+' · '+(stack.discount?'优惠叠加需核对':'上线检查'),text:stack.reason,error:true};if(!healthResolved(item)){put(item.date,null,item);const card=map.get(item.date);card.entries=card.entries.filter(e=>!/^discount-/.test(e.factCode||'')&&e.text!==stack.reason);}}
+  const range=currentRange(),coverage=monitorReferenceDays(monitorRows(),state.listPrice,range.start,range.end<healthToday()?range.end:healthToday());
+  for(const day of coverage.filter(d=>d.pending)){const entry=issueEntry('reference-confirm',day.date,null,'参考价记录待确认',{referenceDay:day.date,key:'reference-pending:'+monitorConfirmationKey(day.date)+'|'+day.signature});if(!state.healthResolutions?.[entry.key])put(day.date,entry,null);}
+  for(const card of map.values()){const texts=[...new Set([...card.entries.map(e=>e.text),...card.items.map(i=>i.title+'：'+(i.text||''))])];card.text=texts.join('；');card.title=card.date+' · '+texts.length+'项';}
+  return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+healthRenderAlerts=function(){
+  let host=planHealthAuto?overviewAlerts:$('pw-plan-health-alerts');if(!host){$('pw-schedule').insertAdjacentHTML('afterbegin','<section id="pw-plan-health-alerts" class="pw-overview-alerts"></section>');host=$('pw-plan-health-alerts');}if(!['schedule','overview'].includes(state.page))return;
+  const snapshot=planHealthSnapshot(),daily=monitorDailyCards(snapshot),future=snapshot.future,scrolls=[...host.querySelectorAll('[data-health-list]')].map(e=>[e.dataset.healthList,e.scrollTop]);
+  host.innerHTML='<div class="pw-overview-alert-head"><h3>待处理提醒</h3><span>'+(daily.length+future.length)+'项</span></div>'+[['daily','每日异常情况',daily],['future','未来活动提报提醒',future]].map(([id,title,items])=>`<section class="pw-health-group"><div class="pw-health-heading"><b>${title}</b><span>${items.length}${id==='daily'?'天':''}</span></div><div class="pw-health-list" data-health-list="${id}">${items.map(a=>`<button type="button" class="pw-health-item ${a.error?'pw-exception':''}" data-health-item="${escapeHtml(a.id)}" data-health-section="${id}"><b>${escapeHtml(a.title)}</b><span>${escapeHtml(a.text||'')} ↗</span></button>`).join('')||'<span class="pw-health-empty">暂无待处理项</span>'}</div></section>`).join('');host._healthItems=[...daily,...future];for(const [id,top] of scrolls){const node=host.querySelector('[data-health-list="'+id+'"]');if(node)node.scrollTop=top;}
+};
+const monitorPreviousDetail=healthDetail;
+healthDetail=function(item){if(item.kind!=='daily-date')return monitorPreviousDetail(item);healthDialog();planHealthDialogItem=item;
+  const entries=item.entries.map(e=>`<div class="pw-issue-detail-row"><div><b class="pw-health-red">${escapeHtml(e.text)}</b>${e.row?.plannedBefore?'<small>原计划 '+escapeHtml(e.row.plannedBefore.type||'平销')+' · '+money(e.row.plannedBefore.price)+'</small>':''}</div>${e.referenceDay?'<button class="pw-button" data-reference-day="'+e.referenceDay+'">核实参考价</button>':(e.rowId?'<button class="pw-quiet-button" data-issue-record="'+escapeHtml(e.rowId)+'">查看详情</button>':'')+'<button class="pw-button" data-issue-confirm="'+escapeHtml(e.key)+'" '+(healthEdit()?'':'disabled')+'>已核实</button>'}</div>`).join('');
+  const items=item.items.map((i,index)=>`<div class="pw-issue-detail-row"><div><b class="${i.error?'pw-health-red':''}">${escapeHtml(i.title)}</b><small>${escapeHtml(i.text||'')}</small></div><button class="pw-button" data-monitor-child="${index}">查看 / 处理</button></div>`).join('');
+  showX('pw-health-dialog',`<div class="pw-detail-head"><h2>${escapeHtml(item.date)} · 当天异常</h2><button class="pw-quiet-button" data-health-close>关闭</button></div><div class="pw-issue-detail-list">${entries}${items}</div><div class="pw-row pw-wrap"><button class="pw-button" data-health-locate>查看当天价格排期</button>${item.entries.some(e=>!e.referenceDay)?'<button class="pw-button pw-primary" data-health-resolve '+(healthEdit()?'':'disabled')+'>以上记录已核实</button>':''}</div>`);
+};
+document.addEventListener('click',event=>{const button=event.target.closest('[data-reference-day],[data-reference-save],[data-monitor-child]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();
+  if(button.dataset.referenceDay){monitorReferenceDialog(button.dataset.referenceDay);return;}
+  if(button.hasAttribute('data-monitor-child')){const item=planHealthDialogItem?.items?.[Number(button.dataset.monitorChild)];if(item)healthDetail(item);return;}
+  if(!healthEdit()||planHealthDialogItem?.kind!=='reference-evidence')return;
+  if(planHealthDialogItem.date>healthToday()){$('pw-reference-save-error').textContent='未来日期尚未执行，只用于计划预测。';return;}
+  const date=planHealthDialogItem.date,day=monitorDay(date),coverage=$('pw-reference-coverage').value,outcome=$('pw-reference-outcome').value,minutes=Math.round(Number($('pw-reference-hours').value)*60);
+  if(coverage==='partial'&&(!Number.isFinite(minutes)||minutes<=0||minutes>=1440)){$('pw-reference-save-error').textContent='请输入0至24小时之间的实际覆盖时长。';return;}
+  (state.referenceConfirmations||={})[monitorConfirmationKey(date)]={outcome,coverage,...(coverage==='partial'?{minutes}:{}),signature:day.signature,confirmedAt:new Date().toISOString()};persist('确认参考价覆盖');monitorReferenceCache=null;planHealthCache=null;closeX('pw-health-dialog');renderAll();
+},true);
+document.addEventListener('change',event=>{if(event.target.id==='pw-reference-coverage')$('pw-reference-minutes-label').hidden=event.target.value!=='partial';},true);
+const monitorPreviousRender=renderAll;
+renderAll=function(...args){const value=monitorPreviousRender(...args);if(typeof overviewAlerts!=='undefined'){overviewAlerts.classList.add('pw-monitor-alerts');overviewAlerts.parentElement?.classList.add('pw-monitor-layout');}if(!monitorEvidence.loading)Promise.resolve().then(()=>monitorLoadEvidence());return value;};
+if(planHealthAuto){compactRenderAlerts=healthRenderAlerts;const monitorPreviousTaskList=autoTaskList;autoTaskList=function(...args){const value=monitorPreviousTaskList(...args);monitorLoadEvidence().catch(()=>{});return value;};}
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}
