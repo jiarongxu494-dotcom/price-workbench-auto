@@ -16,7 +16,7 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.15-plan-health-r1'
+BUILD = '2026.12.16-alerts-r1'
 
 
 class AutoHandler(Handler):
@@ -27,7 +27,7 @@ class AutoHandler(Handler):
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(raw)))
-            self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'")
+            self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' https://jiarongxu494-dotcom.github.io http://127.0.0.1:* http://localhost:*; form-action 'self'")
             self.end_headers()
             self.wfile.write(raw)
             return

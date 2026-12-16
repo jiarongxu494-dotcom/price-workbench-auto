@@ -195,7 +195,13 @@
 #ad600s-price-workspace #pw-plan-health-alerts{padding:10px 12px;border:1px solid var(--pw-line);border-radius:8px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
 #ad600s-price-workspace #pw-plan-health-alerts>.pw-overview-alert-head{grid-column:1/-1;display:flex;gap:10px;align-items:center}
 #ad600s-price-workspace #pw-plan-health-alerts>.pw-health-group+.pw-health-group{border-top:0;margin:0}
-@media(max-width:700px){#ad600s-price-workspace .pw-health-checks>label{grid-template-columns:minmax(0,1fr);gap:6px}#ad600s-price-workspace #pw-plan-health-alerts{grid-template-columns:minmax(0,1fr)}#ad600s-price-workspace .pw-health-list{max-height:140px}}
+#ad600s-price-workspace .pw-issue-detail-list{max-height:45vh;overflow:auto;margin:10px 0}
+#ad600s-price-workspace .pw-issue-detail-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--pw-line)}
+#ad600s-price-workspace .pw-issue-detail-row>div{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+#ad600s-price-workspace #pw-issue-history{border:1px solid #ed9ba5;background:#fff1f2;padding:12px;border-radius:6px;margin:10px 0;font-size:14px}
+#ad600s-price-workspace #pw-watch-dialog{width:min(1080px,96vw);max-width:96vw;padding:14px}
+#ad600s-price-workspace #pw-watch-dialog iframe{width:100%;height:min(760px,78vh);border:0;border-radius:8px;background:#f4f6fa}
+@media(max-width:700px){#ad600s-price-workspace .pw-health-checks>label{grid-template-columns:minmax(0,1fr);gap:6px}#ad600s-price-workspace #pw-plan-health-alerts{grid-template-columns:minmax(0,1fr)}#ad600s-price-workspace .pw-health-list{max-height:140px}#ad600s-price-workspace .pw-issue-detail-row{flex-wrap:wrap}}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -5662,7 +5668,7 @@ document.addEventListener('click',event=>{
 // Local robot configuration; no webhook or signing key is ever read by this page.
 if(!LOCAL_FROZEN){
  const watchLink=document.createElement('button');watchLink.type='button';watchLink.className='pw-button';watchLink.textContent='钉钉提醒 / 巡检';watchLink.id='pw-watch-open';
- watchLink.onclick=()=>window.open('http://127.0.0.1:8770/alerts','_blank','noopener,noreferrer');
+ watchLink.onclick=()=>healthWatchOpen();
  const insertWatchLink=()=>{const anchor=root.querySelector('[data-auto="open"]');if(anchor&&!$('pw-watch-open'))anchor.insertAdjacentElement('afterend',watchLink);watchLink.hidden=state.page!=='schedule';};
  insertWatchLink();
  const watchRenderAll=renderAll;
@@ -5674,7 +5680,7 @@ if(!LOCAL_FROZEN){
   if(failed.length)out.unshift({to:'watch-alerts',title:'钉钉通知发送失败',text:failed[0].error||'点击重试'});
   return out;
  };
- document.addEventListener('click',event=>{const b=event.target.closest('[data-sales-go="watch-alerts"]');if(!b)return;event.preventDefault();event.stopImmediatePropagation();window.open('http://127.0.0.1:8770/alerts','_blank','noopener,noreferrer');},true);
+ document.addEventListener('click',event=>{const b=event.target.closest('[data-sales-go="watch-alerts"]');if(!b)return;event.preventDefault();event.stopImmediatePropagation();healthWatchOpen();},true);
  // A fresh observation needs no page navigation or broad re-render.
  const watchAutoTaskList=autoTaskList;
  let watchLastSignature='';
@@ -5818,14 +5824,21 @@ const healthEdit=()=>!planHealthFrozen&&maintenance&&!publishing;
 function healthConfig(){return {...plannerConfig(),today:healthToday(),allowPastPlans:true,floor:parseMoney(state.products?.[state.activeAsin]?.mapPrice)??null,regularPrice:parseMoney(state.products?.[state.activeAsin]?.regularPrice)??parseMoney(blockPlannerDrafts[state.activeAsin]?.regular)};}
 function healthConfirmationKey(group){return 'risk-v1:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),group.start,group.end,group.ruleId||group.type,group.rows.map(r=>[r.date,r.type,parseMoney(r.price),PlanHealth.stacking(r,state.listPrice)?.offer,PlanHealth.overlays(r),r.planContext?.id||''])]);}
 function healthConfirmed(group){return state.riskConfirmations?.[healthConfirmationKey(group)];}
+function healthResolutionKey(item){
+  if(!item||item.kind==='submission'||item.kind==='reference')return null;
+  if(item.kind==='base')return 'resolved-v1:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),item.to||'',item.title||'',item.date||'',item.text||'']);
+  const g=item.group;
+  return 'resolved-v1:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),item.kind,g?.start,g?.end,g?.ruleId||g?.type,g?.rows?.map(r=>[r.date,r.type,parseMoney(r.price),parseMoney(r.list),parseMoney(r.eventPrice),r.planMismatch||false]),item.text||'',g?.issues||[]]);
+}
+function healthResolved(item){const key=healthResolutionKey(item);return !!(key&&state.healthResolutions?.[key]);}
 function planHealthSnapshot(){
-  const rows=healthScopedRows(),today=healthToday(),config=healthConfig(),signature=JSON.stringify([today,state.activeAsin,healthStore(),currentRange(),rows,config,state.riskConfirmations,state.activitySubmissions]);
+  const rows=healthScopedRows(),today=healthToday(),config=healthConfig(),signature=JSON.stringify([today,state.activeAsin,healthStore(),currentRange(),rows,config,state.riskConfirmations,state.activitySubmissions,state.healthResolutions]);
   if(planHealthCache?.signature===signature)return planHealthCache;
   const checked=PlanHealth.evaluateSaved(rows,config,today),last=checked.map(g=>g.end).sort().at(-1),end=last>addDays(today,90)?last:addDays(today,90),reference=PlanHealth.reference(rows,config,today,end,checked),groups=PlanHealth.groups(rows,today),daily=[],future=[],range=currentRange();
   for(const group of checked)if(!['regular-price','reference-price','reference-code','code'].includes(group.ruleId)){
     const risks=reference.risks.filter(r=>r.start<=group.end&&r.end>=group.start);for(const r of risks)group.issues.push({date:r.start>group.start?r.start:group.start,text:'参考价仅 '+r.min+'/9 天，还差 '+r.maxDeficit+' 天'});group.ok=!group.issues.length;
   }
-  for(const group of checked){if(group.ok)continue;const issue=group.issues[0],item={id:'plan-'+group.id,kind:'plan',group,date:issue.date,title:group.label+' · 计划需调整',text:'计划 '+money(group.price)+(group.minCap!==null?'，最新上限 '+money(group.minCap):'')+'；'+issue.text,error:true};(group.start>today?future:daily).push(item);}
+  for(const group of checked){if(group.ok)continue;const issue=group.issues[0],item={id:'plan-'+group.id,kind:'plan',group,date:issue.date,title:group.label+' · 计划需调整',text:'计划 '+money(group.price)+(group.minCap!==null?'，最新上限 '+money(group.minCap):'')+'；'+issue.text,error:true};if(!healthResolved(item))(group.start>today?future:daily).push(item);}
   for(const group of groups){
     if(group.status==='plan'&&group.end<today)continue;
     if(group.status==='actual'&&(group.end<range.start||group.start>range.end))continue;
@@ -5858,12 +5871,13 @@ plannerHistory=function(){return healthScopedRows().filter(r=>recordStatus(r,hea
 
 if(!SHARED_KEYS.includes('riskConfirmations'))SHARED_KEYS.push('riskConfirmations');
 if(!SHARED_KEYS.includes('activitySubmissions'))SHARED_KEYS.push('activitySubmissions');
+if(!SHARED_KEYS.includes('healthResolutions'))SHARED_KEYS.push('healthResolutions');
 const healthOldBusiness=businessFingerprint;
-businessFingerprint=function(s){return healthOldBusiness(s)+'|'+JSON.stringify([s.riskConfirmations||{},s.activitySubmissions||{}]);};
+businessFingerprint=function(s){return healthOldBusiness(s)+'|'+JSON.stringify([s.riskConfirmations||{},s.activitySubmissions||{},s.healthResolutions||{}]);};
 const healthOldContent=contentFingerprint;
-contentFingerprint=function(s){return healthOldContent(s)+'|'+JSON.stringify([s.riskConfirmations||{},s.activitySubmissions||{}]);};
+contentFingerprint=function(s){return healthOldContent(s)+'|'+JSON.stringify([s.riskConfirmations||{},s.activitySubmissions||{},s.healthResolutions||{}]);};
 const healthOldValidate=validateWorkspace;
-validateWorkspace=function(s){const result=healthOldValidate(s);for(const field of ['riskConfirmations','activitySubmissions']){
+validateWorkspace=function(s){const result=healthOldValidate(s);for(const field of ['riskConfirmations','activitySubmissions','healthResolutions']){
   const map=s[field];if(map===undefined)continue;if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).length>10000)throw Error('提醒确认数据无效');
   for(const [key,v] of Object.entries(map))if(key.length>12000||!v||typeof v!=='object'||!Number.isFinite(Date.parse(v.confirmedAt)))throw Error('提醒确认格式无效');
   }return result;};
@@ -5880,7 +5894,7 @@ function healthRenderAlerts(){
   let host=planHealthAuto?overviewAlerts:$('pw-plan-health-alerts');
   if(!host){$('pw-schedule').insertAdjacentHTML('afterbegin','<section id="pw-plan-health-alerts" class="pw-overview-alerts"></section>');host=$('pw-plan-health-alerts');}
   if(state.page!=='schedule'&&state.page!=='overview')return;
-  const snapshot=planHealthSnapshot(),base=healthBaseAlerts().map(a=>({...a,originalId:a.id,id:'base-'+(a.to||a.title),kind:'base',date:healthAlertDate(a),error:true})),daily=[...base,...snapshot.daily].sort((a,b)=>a.date.localeCompare(b.date));
+  const snapshot=planHealthSnapshot(),base=healthBaseAlerts().map(a=>({...a,originalId:a.id,id:'base-'+(a.to||a.title),kind:'base',date:healthAlertDate(a),dates:a.dates||[healthAlertDate(a)],error:true})).filter(a=>!healthResolved(a)),daily=[...base,...snapshot.daily].sort((a,b)=>a.date.localeCompare(b.date));
   const groups=[['daily','每日异常情况',daily],['future','未来活动提报提醒',snapshot.future]];
   const scrolls=[...host.querySelectorAll('[data-health-list]')].map(e=>[e.dataset.healthList,e.scrollTop]);
   host.innerHTML='<div class="pw-overview-alert-head"><h3>待处理提醒</h3><span>'+ (daily.length+snapshot.future.length)+'项</span></div>'+groups.map(([id,title,items])=>`<section class="pw-health-group"><div class="pw-health-heading"><b>${title}</b><span>${items.length}</span></div><div class="pw-health-list" data-health-list="${id}">${items.map(a=>`<button type="button" class="pw-health-item ${a.error?'pw-exception':''}" data-health-item="${escapeHtml(a.id)}" data-health-section="${id}"><b>${escapeHtml(a.title)}</b><span>${escapeHtml(a.text||'')} ↗</span></button>`).join('')||'<span class="pw-health-empty">暂无待处理项</span>'}</div></section>`).join('');
@@ -5891,9 +5905,10 @@ function healthDetail(item){
   healthDialog();planHealthDialogItem=item;const g=item.group,stack=item.stack||g&&PlanHealth.stacking(g.rows[0],state.listPrice),confirmed=g&&healthConfirmed(g)||{};
   let body='';
   if(item.kind==='stack')body=`<p><b>${escapeHtml(item.text)}</b></p><p>挂价 ${money(stack.offer)} · 优惠后估算 ${money(stack.price)}</p><div class="pw-health-checks">${[['business',stack.checks[0]],['sale',stack.checks[1]],['existing',stack.checks[2]]].map(([key,label],i)=>`<label><b>${i+1}. ${label}</b><select data-health-confirm="${key}" ${healthEdit()?'':'disabled'}>${option('','待确认',confirmed[key]||'')}${option('cancelled','已取消／已关闭',confirmed[key]||'')}${option('keep','确认保留，已核对叠加',confirmed[key]||'')}</select></label>`).join('')}</div><p id="pw-health-save-error" class="pw-warn"></p><button type="button" class="pw-button pw-primary" data-health-save-stack ${healthEdit()?'':'disabled'}>保存检查结果</button>${healthEdit()?'':'<p class="pw-small">开始编辑后可回填检查结果。</p>'}`;
-  else if(item.kind==='plan')body=`<p>已应用计划价 <b>${money(g.price)}</b> · 最新上限 <b class="pw-health-red">${money(g.minCap)}</b></p><ol>${g.issues.map(i=>`<li class="pw-health-red">${escapeHtml(i.date+'：'+i.text)}</li>`).join('')}</ol><p>Was Price ${money(g.inputs?.C)} · 近30天最低价 ${money(g.inputs?.D)} · 近60天最低价 ${money(g.inputs?.E)}</p><div class="pw-row pw-wrap"><button class="pw-button" data-health-locate>查看异常日期</button><button class="pw-button" data-health-to-planner>调整报价 / 日期</button><button class="pw-button pw-primary" data-health-replace ${healthEdit()?'':'disabled'}>预览替换为平销</button></div>`;
-  else if(item.kind==='reference'){const r=item.reference;body=r.missing?'<p>请先设置当前 ASIN 的 List Price。</p>':`<p>参考价 <b>${money(r.list)}</b> · 当前实际 ${r.current.actual} 天＋计划 ${r.current.planned} 天</p><ol>${r.risks.map(x=>`<li>${x.start} — ${x.end}：最低 ${x.min}/9 天，还差 ${x.maxDeficit} 天</li>`).join('')}</ol><p>${r.latestStart?'最迟 '+r.latestStart+' 开始补足；可补日期 '+r.reservations.join('、'):'当前安排尚不能及时补足，请提前增加刷参考价日期或调整活动日期。'}</p><button class="pw-button pw-primary" data-health-to-planner>安排刷参考价</button>`;}
+  else if(item.kind==='plan')body=`<p>已应用计划价 <b>${money(g.price)}</b> · 最新上限 <b class="pw-health-red">${money(g.minCap)}</b></p><ol>${g.issues.map(i=>`<li class="pw-health-red">${escapeHtml(i.date+'：'+i.text)}</li>`).join('')}</ol><p>原计划保留在价格排期中；Was Price ${money(g.inputs?.C)} · 近30天最低价 ${money(g.inputs?.D)} · 近60天最低价 ${money(g.inputs?.E)}</p><div class="pw-row pw-wrap"><button class="pw-button" data-health-locate>查看异常日期</button><button class="pw-button" data-health-to-planner>调整报价 / 日期</button><button class="pw-button" data-health-resolve ${healthEdit()?'':'disabled'}>已核实／已解决，隐藏提醒</button><button class="pw-button pw-primary" data-health-replace ${healthEdit()?'':'disabled'}>预览替换为平销</button></div>`;
+  else if(item.kind==='reference'){const r=item.reference;body=r.missing?'<p>请先设置当前 ASIN 的 List Price。</p>':`<p>参考价 <b>${money(r.list)}</b> · 当前实际 ${r.current.actual} 天＋计划 ${r.current.planned} 天</p><ol>${r.risks.map(x=>`<li>${x.start} — ${x.end}：最低 ${x.min}/9 天，还差 ${x.maxDeficit} 天</li>`).join('')}</ol><p>${r.latestStart?'最迟 '+r.latestStart+' 开始补足；可补日期 '+r.reservations.join('、'):'当前安排尚不能及时补足，请提前增加刷参考价日期或调整活动日期。'}</p><button class="pw-button" data-health-to-planner>安排刷参考价</button>`;}
   else if(item.kind==='submission')body=`<p><b>${escapeHtml(item.title)}</b></p><p>${escapeHtml(item.window.detail)}</p><button class="pw-button pw-primary" data-health-filed ${healthEdit()?'':'disabled'}>已完成提报</button>${healthEdit()?'':'<p class="pw-small">开始编辑后可确认提报。</p>'}`;
+  else if(item.kind==='base')body=`<p class="pw-health-red"><b>${escapeHtml(item.text||item.title)}</b></p><p>原始日期和异常记录仍保留在价格排期中。</p><div class="pw-row pw-wrap"><button class="pw-button" data-health-locate-base>查看价格排期</button><button class="pw-button pw-primary" data-health-resolve ${healthEdit()?'':'disabled'}>已核实／已解决，隐藏提醒</button></div>`;
   showX('pw-health-dialog',`<div class="pw-detail-head"><h2>${escapeHtml(item.title)}</h2><button class="pw-quiet-button" data-health-close>关闭</button></div>${g?`<p>${g.start} — ${g.end} · ${escapeHtml(state.activeAsin)}</p>`:''}${body}`);
 }
 function healthLocate(item){
@@ -5962,17 +5977,22 @@ renderProposalTable=function(...args){const value=healthProposals(...args);for(c
  }return value;};
 
 document.addEventListener('click',event=>{
-  const b=event.target.closest('[data-health-item],[data-health-close],[data-health-save-stack],[data-health-filed],[data-health-locate],[data-health-to-planner],[data-health-replace],[data-health-confirm-replace],[data-health-clear-scope]');if(!b)return;
+  const b=event.target.closest('[data-health-item],[data-health-close],[data-health-save-stack],[data-health-filed],[data-health-locate],[data-health-locate-base],[data-health-resolve],[data-health-to-planner],[data-health-replace],[data-health-confirm-replace],[data-health-clear-scope]');if(!b)return;
   event.preventDefault();event.stopImmediatePropagation();
   if(b.hasAttribute('data-health-close')){closeX('pw-health-dialog');return;}
   if(b.hasAttribute('data-health-clear-scope')){planHealthScopeDates=null;renderAll();return;}
   if(b.dataset.healthItem){const host=planHealthAuto?overviewAlerts:$('pw-plan-health-alerts'),item=host?._healthItems.find(i=>i.id===b.dataset.healthItem);if(!item)return;
-    if(item.kind==='base'){
-      if(item.to==='health-missing'){healthLocate(item);return;}
-      const proxy=document.createElement('button');proxy.dataset.salesGo=item.to;if(item.originalId)proxy.dataset.id=item.originalId;root.append(proxy);proxy.click();proxy.remove();return;
-    }healthDetail(item);return;
+    if(item.kind==='base'){healthDetail(item);return;}healthDetail(item);return;
   }
   const item=planHealthDialogItem;if(!item)return;
+  if(b.hasAttribute('data-health-locate-base')){
+    if(item.entries?.length||item.to==='health-missing'){healthLocate(item);return;}
+    closeX('pw-health-dialog');const proxy=document.createElement('button');proxy.dataset.salesGo=item.to;if(item.originalId)proxy.dataset.id=item.originalId;root.append(proxy);proxy.click();proxy.remove();return;
+  }
+  if(b.hasAttribute('data-health-resolve')&&healthEdit()){
+    if(item.entries?.length){issueSave(item.entries,'resolved');closeX('pw-health-dialog');renderAll();return;}
+    const key=healthResolutionKey(item);if(key){(state.healthResolutions||={})[key]={status:'resolved',confirmedAt:new Date().toISOString(),title:item.title};persist('确认并隐藏异常提醒');planHealthCache=null;closeX('pw-health-dialog');renderAll();}return;
+  }
   if(b.hasAttribute('data-health-locate')){healthLocate(item);return;}
   if(b.hasAttribute('data-health-to-planner')){closeX('pw-health-dialog');state.page='planner';renderAll();return;}
   if(b.hasAttribute('data-health-save-stack')&&healthEdit()){
@@ -5995,6 +6015,89 @@ document.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('change',event=>{if(event.target.closest('.pw-global-filters')&&!event.target.matches('[data-health-confirm]'))planHealthScopeDates=null;},true);
+
+// Acknowledgements affect pending work only. Daily evidence is never cleared.
+function issueRecordFacts(row){
+  if(!row)return [];
+  const result=[];
+  if(row.planMismatch)result.push({code:'plan-mismatch',title:'价格偏离计划',text:'原计划 '+money(row.plannedBefore?.price)+' · '+(row.plannedBefore?.type||'平销')+'；实际 '+money(row.price),detail:row.plannedBefore});
+  if(typeof offerHealth==='function')for(const issue of offerHealth(row).issues)result.push({...issue,text:issue.text||issue.title});
+  const warnings=[...new Set([...(row.activityWarnings||[]),...(row.watchIssues||[]).map(i=>i.text),row.reviewReason].filter(Boolean))];
+  for(const text of warnings)if(!result.some(i=>i.text===text||i.title===text))result.push({code:'activity-review',title:text,text});
+  const stack=PlanHealth.stacking(row,state.listPrice);
+  if(stack?.discount&&!result.some(i=>i.code==='discount-coupon'||i.code==='discount-code'))result.push({code:'discount-stack',title:'优惠叠加需核对',text:stack.reason});
+  return result;
+}
+function issueToken(code,date,row,text){return 'daily-issue-v1:'+JSON.stringify([state.activeAsin,healthStore(),healthSite(),date,code,text,
+  row&&[parseMoney(row.price),parseMoney(row.offerPrice)??parseMoney(row.list),row.type,row.plannedBefore&&[row.plannedBefore.price,row.plannedBefore.list,row.plannedBefore.type],row.listPriceDisplay,row.sellerObservation]]);}
+function issueEntry(code,date,row,text,extra={}){return {key:issueToken(code,date,row,text),code,date,rowId:row?.id,text,row,...extra};}
+function issueStackConfirmed(row){
+  if(!row)return false;
+  const group=planHealthSnapshot().groups.find(g=>g.rows.some(r=>r.id===row.id));
+  const value=group&&healthConfirmed(group);
+  return !!(value&&['business','sale','existing'].every(k=>['cancelled','keep'].includes(value[k])));
+}
+function issueEntries(day){
+  const out=[],row=day.price,put=(code,text,extra)=>out.push(issueEntry(code,day.date,row,text,extra));
+  if(day.missingPrice)put('missing-prices','实际价格缺失');
+  if(day.missingSales)put('missing-sales','销量未同步');
+  if(row&&recordStatus(row)==='pending')put('pending-records','待确认：'+money(row.price)+' · '+activityLabel(row));
+  for(const fact of issueRecordFacts(row))put(fact.code==='plan-mismatch'?'mismatch-list':fact.code==='list-price-missing'?'offer-list-price':fact.code?.startsWith('buybox-')?'offer-buybox':'review-list',fact.text,{factCode:fact.code});
+  return out;
+}
+const issuePreviousResolved=healthResolved;
+healthResolved=function(item){return item?.entries?.length?item.entries.every(e=>!!state.healthResolutions?.[e.key]):issuePreviousResolved(item);};
+const issuePreviousBase=healthBaseAlerts;
+healthBaseAlerts=function(){
+  const replaced=new Set(['health-missing','missing-prices','missing-sales','mismatch-list','mismatch','review-list','review','pending-records','offer-list-price','offer-buybox']);
+  const base=issuePreviousBase().filter(a=>!replaced.has(a.to));
+  const days=typeof healthOverviewDays==='function'?healthOverviewDays():PlanHealth.dates(currentRange().start,currentRange().end).map(date=>({date,price:healthScopedRows().find(r=>r.date===date),missingPrice:date<=healthToday()&&!healthScopedRows().some(r=>r.date===date&&recordStatus(r,healthToday())==='actual')}));
+  const byCode=new Map(),titles={'missing-prices':'实际价格缺失','missing-sales':'销量待同步','mismatch-list':'价格偏离计划','review-list':'价格／活动需核对','pending-records':'记录待确认','offer-list-price':'List Price丢失','offer-buybox':'请确认购物车'};
+  for(const day of days)for(const entry of issueEntries(day))if(!state.healthResolutions?.[entry.key]&&!((/^discount-/.test(entry.factCode||'')||/叠加|企业购|sale price/i.test(entry.text))&&issueStackConfirmed(entry.row))){
+    if(!byCode.has(entry.code))byCode.set(entry.code,[]);byCode.get(entry.code).push(entry);}
+  for(const [to,entries] of byCode){const dates=[...new Set(entries.map(e=>e.date))].sort();base.push({to,title:titles[to]+' '+dates.length+' 天',text:dates[0]+' · '+entries[0].text,dates,date:dates[0],entries});}
+  return base;
+};
+if(typeof dailyIssueReasons==='function'){
+  const issuePreviousReasons=dailyIssueReasons;
+  dailyIssueReasons=function(day){return [...new Set([...issuePreviousReasons(day),...issueRecordFacts(day.price).map(i=>i.title||i.text)])];};
+}
+const issuePreviousDetail=healthDetail;
+healthDetail=function(item){
+  issuePreviousDetail(item);const host=$('pw-health-dialog');
+  if(item.kind!=='base'||!item.entries?.length)return;
+  const body=item.entries.map(e=>`<div class="pw-issue-detail-row"><div><b>${escapeHtml(e.date)}</b><span class="pw-health-red">${escapeHtml(e.text)}</span>${e.row?.plannedBefore?`<small>原计划：${escapeHtml(e.row.plannedBefore.type||'平销')} · 成交价 ${money(e.row.plannedBefore.price)} · 挂价 ${money(e.row.plannedBefore.offerPrice??e.row.plannedBefore.list)}</small>`:''}</div>${e.rowId?`<button class="pw-quiet-button" data-issue-record="${escapeHtml(e.rowId)}">查看详情</button>`:''}<button class="pw-button" data-issue-confirm="${escapeHtml(e.key)}" ${healthEdit()?'':'disabled'}>已核实</button></div>`).join('');
+  host.querySelector('p')?.insertAdjacentHTML('afterend','<div class="pw-issue-detail-list">'+body+'</div>');
+};
+function issueSave(items,status){
+  const confirmedAt=new Date().toISOString();
+  for(const entry of items)(state.healthResolutions||={})[entry.key]={status,confirmedAt,date:entry.date,text:entry.text};
+  persist('核实异常提醒');planHealthCache=null;
+}
+document.addEventListener('click',event=>{
+  const b=event.target.closest('[data-issue-confirm],[data-issue-record]');if(!b)return;
+  if(b.dataset.issueRecord){event.preventDefault();event.stopImmediatePropagation();closeX('pw-health-dialog');openEditor(b.dataset.issueRecord);return;}
+  const item=planHealthDialogItem;
+  if(!healthEdit()||!item?.entries?.length)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const entries=b.dataset.issueConfirm?item.entries.filter(e=>e.key===b.dataset.issueConfirm):item.entries;
+  issueSave(entries,b.dataset.issueConfirm?'verified':'resolved');closeX('pw-health-dialog');renderAll();
+},true);
+// Original plan and evidence are available without waiting for snapshot I/O.
+const issuePreviousEditor=openEditor;
+openEditor=function(id,...args){const result=issuePreviousEditor(id,...args),row=allRows().find(r=>r.id===id),host=$('pw-editor');
+  host.querySelector('#pw-issue-history')?.remove();if(!row)return result;
+  const facts=issueRecordFacts(row),before=row.plannedBefore;
+  if(facts.length||before)host.querySelector('.pw-editor-fields')?.insertAdjacentHTML('beforebegin',`<section id="pw-issue-history"><h3>异常与原计划</h3>${facts.map(i=>`<p class="pw-health-red">${escapeHtml(i.title)}${i.text!==i.title?'：'+escapeHtml(i.text):''}</p>`).join('')}${before?`<p><b>原计划</b> · ${escapeHtml(before.date||row.date)} · ${escapeHtml(before.type||'平销')} · 成交价 ${money(before.price)} · 挂价 ${money(before.offerPrice??before.list)}</p>`:''}</section>`);
+  return result;
+};
+// The settings are served inside an isolated local frame. Credentials never
+// enter the workbench's shared state or GitHub storage.
+function healthWatchOpen(){
+  let dialog=$('pw-watch-dialog');
+  if(!dialog){root.insertAdjacentHTML('beforeend','<dialog id="pw-watch-dialog" class="pw-upgrade-dialog" aria-label="钉钉机器人设置"><div class="pw-detail-head"><h2>钉钉机器人 · 异常推送</h2><button type="button" class="pw-quiet-button" data-watch-close>关闭</button></div><iframe title="钉钉机器人设置" src="http://127.0.0.1:8770/alerts"></iframe></dialog>');dialog=$('pw-watch-dialog');dialog.querySelector('[data-watch-close]').onclick=()=>dialog.close();}
+  if(!dialog.open)dialog.showModal();
+}
 
 renderAll();root.hidden=false;document.getElementById('pw-boot').hidden=true;localSaved=localSignature();localSync();renderSyncStatus();setSaveStatus(keepLocalView?'已载入本机保存的数据':online.mode==='offline'?'离线缓存数据':'本地项目已载入');
 if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(Math.abs(width-last)>1){last=width;renderChart();}}).observe($('pw-chart'));}

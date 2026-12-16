@@ -69,8 +69,8 @@ def validate_credentials(webhook, secret):
             or not re.fullmatch(r'[A-Za-z0-9_-]{20,256}', values['access_token'][0])):
         raise ValueError('请粘贴钉钉生成的完整机器人 Webhook。')
     secret = str(secret).strip()
-    if not re.fullmatch(r'SEC[A-Za-z0-9]{20,256}', secret):
-        raise ValueError('请填写加签密钥（SEC 开头）。')
+    if secret and not re.fullmatch(r'SEC[A-Za-z0-9]{20,256}', secret):
+        raise ValueError('加签密钥应为空，或填写 SEC 开头的密钥。')
     return {'webhook': parsed.geturl(), 'secret': secret}
 
 
@@ -80,10 +80,16 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def send_signed(credentials, title, text):
+    keyword = str(credentials.get('keyword') or '').strip()
+    if keyword:
+        text = keyword + '\n\n' + text
     milliseconds = str(int(time.time() * 1000))
-    secret = credentials['secret']
-    signature = base64.b64encode(hmac.new(secret.encode(), (milliseconds + '\n' + secret).encode(), hashlib.sha256).digest()).decode()
-    url = credentials['webhook'] + '&' + urlencode({'timestamp': milliseconds, 'sign': signature})
+    secret = credentials.get('secret', '')
+    if secret:
+        signature = base64.b64encode(hmac.new(secret.encode(), (milliseconds + '\n' + secret).encode(), hashlib.sha256).digest()).decode()
+        url = credentials['webhook'] + '&' + urlencode({'timestamp': milliseconds, 'sign': signature})
+    else:
+        url = credentials['webhook']
     payload = {'msgtype': 'markdown', 'markdown': {'title': title, 'text': text}}
     request = Request(url, data=json.dumps(payload, ensure_ascii=False).encode(), headers={'Content-Type': 'application/json'})
     try:
@@ -98,6 +104,12 @@ def send_signed(credentials, title, text):
     code = result.get('errcode')
     if type(code) is not int or code != 0:
         reasons = {310000: '安全验证未通过，请检查加签密钥或安全关键词', 300001: '机器人 access_token 无效', 130101: '机器人已停用或被移除'}
+        detail = str(result.get('errmsg') or '')
+        if code == 310000:
+            if '关键词' in detail or 'keyword' in detail.lower():
+                reasons[code] = '机器人安全关键词不匹配，请在设置中填写与机器人相同的安全关键词'
+            elif '签名' in detail or 'sign' in detail.lower():
+                reasons[code] = '机器人加签验证失败，请核对加签密钥和电脑时间'
         raise ValueError(f'钉钉拒绝发送（{code}）：' + reasons.get(code, '请核对机器人的 Webhook、加签密钥与群设置'))
     return {'accepted': True, 'at': utcnow().isoformat()}
 
@@ -123,6 +135,10 @@ def inspect(observation, reference=None, store='', expected=None):
         add('reference-unconfirmed', '参考价未设置，无法确认是否折扣叠券')
     if coupon_present and coupon.get('status') != 'public_coupon':
         add('coupon-unconfirmed', 'Coupon 金额或适用条件待确认')
+    code_present = bool((observation.get('code') or {}).get('raw') or (observation.get('activityEvidence') or {}).get('codeText') or 'CODE' in observation.get('detectedActivities', []))
+    if code_present and (primary or not maintenance and offer is not None and
+                         ((reference and offer < reference - .01) or (crossed and crossed > offer + .01))):
+        add('discount-code', f'折扣价叠加 CODE：挂价 {offer:.2f}' if offer is not None else '活动价格叠加 CODE')
     if observation.get('listPriceDisplay', {}).get('status') == 'missing' and not maintenance:
         add('list-price-missing', 'List Price 丢失')
     seller = observation.get('sellerObservation') or {}
@@ -168,13 +184,14 @@ class PriceWatch:
         try:
             return json.loads(seal(self.credentials_path.read_bytes(), decrypt=True))
         except (OSError, ValueError):
-            raise ValueError('请在本机重新填写机器人 Webhook 和加签密钥。') from None
+            raise ValueError('请在工作台重新填写机器人 Webhook 和加签密钥。') from None
 
     def configure(self, data):
         with self.lock:
             settings = self.get('settings', {})
             if data.get('webhook') or data.get('secret'):
                 cred = validate_credentials(data.get('webhook', ''), data.get('secret', ''))
+                cred['keyword'] = str(data.get('keyword') or '').strip()[:100]
                 encrypted = seal(json.dumps(cred).encode())
                 self.credentials_path.parent.mkdir(parents=True, exist_ok=True)
                 temporary = self.credentials_path.with_suffix('.tmp')
@@ -182,6 +199,11 @@ class PriceWatch:
                 temporary.replace(self.credentials_path)
                 settings.update(tested=False, enabled=False)
                 self.put('settings', settings)
+            elif 'keyword' in data and self.credentials_path.exists():
+                cred = self.credentials()
+                cred['keyword'] = str(data.get('keyword') or '').strip()[:100]
+                self.credentials_path.write_bytes(seal(json.dumps(cred).encode()))
+                settings.update(tested=False, enabled=False)
             settings['group'] = GROUP
             if 'enabled' in data:
                 if data['enabled'] and not settings.get('tested'):
@@ -288,9 +310,32 @@ class PriceWatch:
         store = state.get('products', {}).get(asin, {}).get('store', '')
         kind = 'capture' if failure else 'price'
         issues = [{'code': 'capture-failed', 'text': str(failure)[:300]}] if failure else inspect(observation, reference, store, self.expectation(task))
+        if not failure:
+            planned = self.planned_for(observation)
+            planned_price = number((planned or {}).get('price'))
+            actual_price = number(observation.get('price'))
+            if planned_price is not None and actual_price is not None and abs(planned_price-actual_price) > .005:
+                issues.append({'code':'plan-mismatch','text':f'价格偏离计划：原计划 {planned.get("type", "平销")} {planned_price:.2f}，实际 {actual_price:.2f}',
+                               'planned':{k:planned.get(k) for k in ('date','price','list','offerPrice','type')}})
         self.transition(asin, site, kind, issues, observation)
         if not failure:
             self.transition(asin, site, 'capture', [], observation)
+
+    def planned_for(self, observation):
+        from automation import rows_of, actual
+        project = self.db.load().get('project')
+        day = str(observation.get('businessDate') or observation.get('date') or '')
+        if not project or not day:
+            return None
+        for row in rows_of(project):
+            if row.get('asin') != observation.get('asin') or row.get('date') != day:
+                continue
+            if row.get('site', observation.get('site', 'US')) != observation.get('site', 'US'):
+                continue
+            planned = row.get('plannedBefore') if actual(row) else row
+            if planned:
+                return planned
+        return None
 
     def transition(self, asin, site, kind, issues, row):
         key = 'health:' + site + ':' + asin + ':' + kind
