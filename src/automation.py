@@ -442,7 +442,16 @@ class Automation:
     def snapshots(self, asin, day):
         with self.db.connect() as conn:
             rows = [(r[0], json.loads(r[1])) for r in conn.execute("SELECT id,payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
-        return [{**row, 'snapshotId': identity, 'hasImage': bool(snapshot_image_path(self, identity))} for identity, row in rows]
+            jobs = {r[0]: json.loads(r[1]) for r in conn.execute('SELECT id,payload FROM auto_jobs')}
+        result = []
+        for identity, row in rows:
+            job = jobs.get(row.get('captureId') or row.get('snapshotJobId'), {})
+            # Execution is when this attempt ran; sourceTime can be an older
+            # ERP observation. Do not turn that old price into a new capture.
+            executed = row.get('executedAt') or row.get('capturedAt') or row.get('fallbackAt') or job.get('finishedAt') or job.get('createdAt')
+            result.append({**row, 'executedAt': executed, 'originalPriceTime': row.get('sourceTime'),
+                           'snapshotId': identity, 'hasImage': bool(snapshot_image_path(self, identity))})
+        return sorted(result, key=lambda r: parse_instant(r.get('executedAt') or r.get('sourceTime')) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
     def reference_evidence(self, data):
         asin = str(data.get('asin') or '').strip().upper()
@@ -551,8 +560,9 @@ class Automation:
             self.put('auto_config','storeSwitches',switches)
 
     def record_snapshot(self, row, status="success", error=None, slot=None):
-        identity = hashlib.sha256((row.get('site','US') + row["asin"] + row["sourceTime"] + row.get("source", "")).encode()).hexdigest()
-        payload = {**row, "captureStatus": status, "error": error, "slot": slot}
+        identity = hashlib.sha256((row.get('site','US') + row["asin"] + row["sourceTime"] + row.get("source", "") + str(row.get('captureId') or '')).encode()).hexdigest()
+        payload = {**row, "captureStatus": status, "error": error, "slot": slot,
+                   "executedAt": row.get('executedAt') or stamp()}
         with self.db.connect() as conn:
             conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
 
@@ -626,7 +636,7 @@ class Automation:
         captured_at = parse_instant(observation.get('sourceTime'))
         age = (now() - captured_at.astimezone(timezone.utc)).total_seconds() if captured_at else float('inf')
         business_day = captured_at.astimezone(ZoneInfo(SITES[job['target']['site']]['timezone'])).date().isoformat() if captured_at else day
-        observation.update(source='中台补取', fallbackReason=reason, fallbackAt=stamp(),
+        observation.update(source='中台补取', fallbackReason=reason, fallbackAt=stamp(), captureId=job['id'],
                            businessDate=business_day, date=business_day, referenceFresh=False,
                            frontendUnverified=True, fallbackAgeMinutes=round(age/60, 1),
                            priceBasis='前台抓取失败，中台原始时间价格（不作为前台状态确认）')
