@@ -109,7 +109,8 @@ def parse_reports(files, asin, site, ranges):
     aliases = {"asin": ["asin", "子asin"], "time": ["抓取时间", "采集时间"],
                "price": ["实际成交价", "成交价"], "list": ["实际挂价", "挂价"],
                "eventPrice": ["实际活动价", "活动价"], "type": ["活动类型", "价格类型"],
-               "store": ["店铺", "店铺名称"], "site": ["站点"], "name": ["型号", "产品名称"]}
+               "store": ["店铺", "店铺名称"], "site": ["站点"], "name": ["型号", "产品名称"],
+               "offerPrice": ["推荐报价", "前台推荐报价"], "listPrice": ["list price", "listprice", "划线价"]}
     for index, filename in enumerate(files):
         if not filename:
             missing.append(ranges[index])
@@ -161,6 +162,7 @@ def parse_reports(files, asin, site, ranges):
                 captures.append({"asin": asin, "date": day, "price": price, "list": money(get("list")),
                                  "type": event, "event": "" if event == "平销" else event,
                                  "eventPrice": money(get("eventPrice")), "store": str(get("store") or "").strip(),
+                                 "offerPrice": money(get("offerPrice")), "listPrice": money(get("listPrice")),
                                  "sourceTime": capture_time.isoformat(timespec="seconds"),
                                  "sourceTimezone": "中台导出时间（原始值）", "site": site,
                                  "name": str(get("name") or asin).strip(), "source": "中台导出", "note": ""})
@@ -461,7 +463,7 @@ class Automation:
         start, end = str(data.get('start') or ''), str(data.get('end') or '')
         if start: date.fromisoformat(start)
         if end: date.fromisoformat(end)
-        fields = ('sourceTime','businessDate','date','source','captureStatus','price','offerPrice','list',
+        fields = ('sourceTime','businessDate','date','source','captureStatus','price','offerPrice','list','listPrice',
                   'type','detectedActivities','listPriceDisplay','error','errorDetail','referenceFresh',
                   'sellerObservation','activityEvidence','activityWarnings','needsReview','activityNeedsReview',
                   'planMismatch','plannedBefore','captureId','snapshotJobId','store','managementStore','coupon','code')
@@ -660,6 +662,7 @@ class Automation:
                       "downloadDir": self.config().get("downloadDir") or str(default_downloads(self.config())),
                       "output": str(folder / "result.json"),
                       "ranges": self.import_ranges(target)}
+            config['salesBrowserProfile'] = config.get('browserProfile') or str(self.directory / 'ErpEdgeProfile')
             workspace = self.db.load()["project"]["state"]
             if job['kind'].startswith('sales-'):
                 product=workspace.get('products',{}).get(target['asin'],{})
@@ -694,6 +697,10 @@ class Automation:
                             if job.get('taskId'):
                                 task=self.task(job['taskId']);task.update(salesEnabled=True,**result.get('selection',{}))
                                 if job['kind']=='sales-import':task['salesInitialImported']=True
+                                self.put('auto_tasks',task['id'],task)
+                            elif job['kind']=='sales-import' and target.get('id'):
+                                task=self.task(target['id'])
+                                task['salesInitialImported']=True
                                 self.put('auto_tasks',task['id'],task)
                         self.update_job(job_id,status='success',stage=f'已同步 {len(rows)} 天销量与销售额',progress=100,finishedAt=stamp(),salesDays=len(rows),businessDate=result.get('businessDate'))
                 elif job["kind"] == "login":
@@ -956,6 +963,7 @@ class Automation:
             self.save_schedule(previous, settings)
             if any(previous.get(k) != settings.get(k) for k in ('browser', 'browserProfile', 'loginUrl', 'browserExecutable')):
                 self.put('auto_config', 'loginStatus', {'status': 'unknown', 'checkedAt': stamp(), 'message': '设置已更改，请重新检查'})
+                self.put('auto_config', 'salesLoginStatus', {'status': 'unknown', 'checkedAt': stamp(), 'message': '设置已更改，请重新检查'})
             return self.status()
         if route == "task-save":
             return self.save_task(data)
@@ -964,12 +972,17 @@ class Automation:
         if route == 'reference-evidence':
             return self.reference_evidence(data)
         if route in ('sales-sync','sales-enable','sales-login'):
-            task=self.task(data.get('id'))
+            if route == 'sales-login':
+                target = self.task(data['id']) if data.get('id') else self.validate_target(data)
+                return self.start('sales-login', target)
+            task=self.task(data.get('id')) if data.get('id') else None
             if route=='sales-enable':
+                if task is None: raise ValueError('请选择采集任务。')
                 task.update(salesEnabled=bool(data.get('enabled')),updatedAt=stamp());self.put('auto_tasks',task['id'],task);return self.status()
-            if not task['enabled']:raise ValueError('请先恢复此任务。')
-            kind='sales-login' if route=='sales-login' else 'sales-import' if data.get('initial') else 'sales-daily'
-            return self.start(kind,task,task['id'])
+            kind='sales-import' if data.get('initial') else 'sales-daily'
+            target = task or self.validate_target(data)
+            # A manual import/login does not resume a paused scheduled task.
+            return self.start(kind, target, task['id'] if task and task['enabled'] else None)
         if route in ("task-pause", "task-delete"):
             task = self.task(data.get("id"))
             task.update(enabled=bool(data.get("enabled", False)) if route == "task-pause" else False, updatedAt=stamp())

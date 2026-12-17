@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
-from shared_monitor import expected_store, store_matches
+from shared_monitor import expected_store, store_matches, map_issues
 
 BJ = timezone(timedelta(hours=8))
 GROUP = '许嘉荣robot'
@@ -160,6 +160,7 @@ def inspect(observation, reference=None, store='', expected=None, state=None):
                 add('coupon-changed', f'Coupon 变化：预期 {expected["coupon"]:.2f}，实际 ' + (f'{amount:.2f}' if amount is not None else '未确认'))
         if 'CODE' in wanted and not code_present:
             add('code-missing', '预期 CODE 未显示')
+    issues.extend(map_issues(state or {}, observation, store or None))
     return issues
 
 

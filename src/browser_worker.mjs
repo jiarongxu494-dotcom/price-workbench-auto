@@ -121,7 +121,8 @@ export function resolvePromotion(raw,{referenceListPrice=null}={}){
     else if(hasCode)type='刷参考价 · 挂 CODE';
     else type='刷参考价';
   }
-  return {list:strike>0?strike:offer,offerPrice:offer,price,eventPrice:detectedActivities.length?price:null,
+  const listPrice=raw.listPriceDisplay?.status==='present'?dollars(raw.listPriceDisplay.amountText):null;
+  return {list:strike>0?strike:offer,listPrice,offerPrice:offer,price,eventPrice:detectedActivities.length?price:null,
     listPriceDisplay:raw.listPriceDisplay?{...raw.listPriceDisplay,value:dollars(raw.listPriceDisplay.amountText)}:{status:'unconfirmed',value:null},
     sellerObservation:raw.sellerObservation||{status:raw.merchant?'observed':'unconfirmed',name:String(raw.merchant||''),sellerId:''},
     referenceMaintenance:!primary&&matches,

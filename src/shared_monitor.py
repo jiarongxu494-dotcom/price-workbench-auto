@@ -17,6 +17,40 @@ def norm_store(value):
     return " ".join(str(value or "").split()).casefold()
 
 
+def map_price(state, row, store=None):
+    """A store's MAP never leaks into another store's shared price history."""
+    import math
+    asin, site = str(row.get('asin') or '').upper(), str(row.get('site') or 'US').upper()
+    owner = store if store is not None else expected_store(state, row)
+    product = state.get('products', {}).get(asin, {})
+    links = [link for link in state.get('managedLinks', [])
+             if str(link.get('asin', '')).upper() == asin
+             and str(link.get('site') or 'US').upper() == site
+             and norm_store(link.get('store')) == norm_store(owner)]
+    value = next((link['mapPrice'] for link in links if 'mapPrice' in link),
+                 product.get('mapPrice') if norm_store(owner) == norm_store(product.get('store')) else None)
+    try:
+        value = float(value)
+        return round(value, 2) if math.isfinite(value) and value > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def map_issues(state, row, store=None):
+    floor = map_price(state, row, store)
+    if floor is None:
+        return []
+    issues = []
+    for field, code, label in (('offerPrice', 'map-offer-low', '前台展示价'), ('price', 'map-price-low', '成交价')):
+        try:
+            value = float(row.get(field))
+        except (TypeError, ValueError):
+            continue
+        if 0 < value < floor - .005:
+            issues.append({'code': code, 'text': f'{label} {value:.2f} 低于 MAP {floor:.2f}'})
+    return issues
+
+
 def store_key(site, store):
     return f"{str(site or '').upper()}|{norm_store(store)}"
 
