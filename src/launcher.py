@@ -15,12 +15,18 @@ import sys
 import time
 import traceback
 import uuid
+from contextlib import closing
 import webbrowser
 import winreg
 from urllib.request import build_opener, ProxyHandler, Request
 from zipfile import ZipFile
+if getattr(sys, '_MEIPASS', None):
+    sys.path.insert(0, str(Path(sys._MEIPASS)))
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'app'))
+from handover import SEED_NAME, inspect_seed, known_seed, restore_seed, remember_seed
 
-VERSION = '2026.12.18-site-sync-r3'
+VERSION = '2026.12.18-handover-r1'
 CLIENT = 'price-desktop-workbench'
 HTTP = build_opener(ProxyHandler({}))
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -135,8 +141,37 @@ def backup_data(directory):
     folder.mkdir(parents=True, exist_ok=True)
     day = time.strftime('%Y-%m-%d', time.gmtime(time.time() + 8 * 3600))
     backup = folder / f'price_{day}_manual_{uuid.uuid4().hex[:8]}.sqlite'
-    with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True) as old, sqlite3.connect(backup) as new:
+    with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as old, closing(sqlite3.connect(backup)) as new:
         old.backup(new)
+
+
+def handover_choice(directory, policy='ask'):
+    folders = [Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).parent]
+    if getattr(sys, '_MEIPASS', None):
+        folders.append(Path(sys._MEIPASS))
+    seed = next((folder / SEED_NAME for folder in folders if (folder / SEED_NAME).is_file()), None)
+    if seed is None:
+        return None
+    metadata = inspect_seed(seed)
+    if known_seed(directory, metadata['id']):
+        return None
+    target = directory / 'price_workbench.sqlite'
+    has_data = False
+    if target.exists():
+        with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True)) as db:
+            has_data = db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace'").fetchone() and db.execute('SELECT 1 FROM workspace WHERE id=1').fetchone()
+    if has_data:
+        if policy == 'ask':
+            answer = ctypes.windll.user32.MessageBoxW(None,
+                '此电脑已有工作台数据。\n\n是：使用交接包数据（先自动备份本机数据）\n否：保留本机数据\n取消：退出',
+                '价格工作台 · 交接数据', 0x23)
+            policy = {6: 'replace', 7: 'keep', 2: 'cancel'}[answer]
+        if policy == 'cancel':
+            return {'cancelled': True}
+        if policy == 'keep':
+            remember_seed(directory, {'id': metadata['id'], 'decision': 'kept-local'})
+            return None
+    return {'seed': seed, 'metadata': metadata}
 
 
 def replace_running(current, app_base, directory, port):
@@ -226,6 +261,9 @@ def launch(args):
         kernel.CloseHandle(mutex)
         return {'ok': True, 'launchInProgress': True}
     try:
+        handover = handover_choice(directory, args.handover_policy)
+        if handover and handover.get('cancelled'):
+            return {'ok': True, 'cancelled': True}
         current = health(args.port)
         if current and current.get('service') != 'price-workbench-auto':
             raise RuntimeError(f'端口 {args.port} 已被其他程序占用，请关闭占用程序后重试。')
@@ -234,14 +272,16 @@ def launch(args):
         if current:
             loaded = api(args.port, 'api/load', {})
             same_data = Path(loaded['databasePath']).resolve() == (directory / 'price_workbench.sqlite').resolve()
-            if current.get('build') != VERSION or Path(current.get('root', '.')).resolve() != root or not same_data:
+            if handover or current.get('build') != VERSION or Path(current.get('root', '.')).resolve() != root or not same_data:
                 replace_running(current, app_base, directory, args.port)
                 current = None
         if not current:
+            if handover:
+                restore_seed(handover['seed'], directory, handover['metadata'])
             source_db = directory_base / 'PriceWorkbench/price_workbench.sqlite'
             target_db = directory / 'price_workbench.sqlite'
             if not target_db.exists() and source_db.is_file():
-                with sqlite3.connect(source_db.as_uri() + '?mode=ro', uri=True) as old, sqlite3.connect(target_db) as new:
+                with closing(sqlite3.connect(source_db.as_uri() + '?mode=ro', uri=True)) as old, closing(sqlite3.connect(target_db)) as new:
                     old.backup(new)
             log = directory / 'service.log'
             with log.open('ab') as output:
@@ -262,14 +302,22 @@ def launch(args):
                 time.sleep(.25)
             else:
                 raise RuntimeError('本地组件启动超时，请查看 ' + str(log))
+        # Keep the data-free installer for later handover exports.
+        if getattr(sys, 'frozen', False):
+            launcher_copy = app_base / 'Start.exe'
+            if Path(sys.executable).resolve() != launcher_copy.resolve():
+                launcher_stage = app_base / ('Start-' + uuid.uuid4().hex + '.tmp')
+                shutil.copy2(sys.executable, launcher_stage)
+                launcher_stage.replace(launcher_copy)
         # Includes the install port in test pages without changing production data/config.
-        url = 'https://jiarongxu494-dotcom.github.io/price-workbench-auto/?auto=1'
+        url = f'http://127.0.0.1:{args.port}/'
         warnings = []
         if not args.no_open:
             if not webbrowser.open(url):
                 warnings.append('浏览器未自动打开，请在浏览器输入：' + url)
         optional_setup(root, app_base, directory, warnings, args.skip_integrations)
         report = {'ok': True, 'version': VERSION, 'url': url, 'root': str(root),
+                  'handoverImported': bool(handover),
                   'databasePath': str(directory / 'price_workbench.sqlite'), 'pid': current['pid'], 'warnings': warnings}
         (directory / 'installation.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
         return report
@@ -284,6 +332,7 @@ def main():
     parser.add_argument('--no-open', action='store_true')
     parser.add_argument('--skip-integrations', action='store_true')
     parser.add_argument('--result')
+    parser.add_argument('--handover-policy', choices=('ask', 'keep', 'replace', 'cancel'), default='ask')
     args = parser.parse_args()
     try:
         report = launch(args)

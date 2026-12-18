@@ -8,6 +8,8 @@ import sys
 import threading
 import time
 import webbrowser
+import tempfile
+from handover import create_package
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,7 +18,7 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.18-site-sync-r3'
+BUILD = '2026.12.18-handover-r1'
 
 
 class AutoHandler(Handler):
@@ -38,6 +40,29 @@ class AutoHandler(Handler):
 
     def do_POST(self):
         route = urlsplit(self.path).path
+        if route == '/api/handover/export':
+            try:
+                if not self.allowed() or self.headers.get('X-Price-Client') != CLIENT:
+                    return self.reply(403, {'ok': False, 'message': '工作台请求校验失败。'})
+                database = self.server.databases['main']
+                with tempfile.NamedTemporaryFile(prefix='price-handover-', suffix='.zip', delete=False) as handle:
+                    destination = Path(handle.name)
+                try:
+                    summary = create_package(database, self.server.root, destination)
+                    data = destination.read_bytes()
+                finally:
+                    destination.unlink(missing_ok=True)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/zip')
+                self.send_header('Content-Disposition', 'attachment; filename="price-workbench-handover.zip"')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            except (ValueError, OSError) as exc:
+                return self.reply(400, {'ok': False, 'message': str(exc)})
+            except Exception:
+                return self.reply(500, {'ok': False, 'message': '交接包生成失败，请稍后重试。'})
         if route.startswith('/api/watch/'):
             try:
                 port = self.server.server_address[1]

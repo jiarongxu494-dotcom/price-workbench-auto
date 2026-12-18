@@ -342,6 +342,14 @@
 #ad600s-price-workspace .pw-sales-history>div{display:grid;grid-template-columns:140px minmax(0,1fr) 125px;gap:8px;padding:7px 0;border-top:1px solid var(--pw-line);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
 #ad600s-price-workspace .pw-sales-history>div>span{overflow-wrap:anywhere;min-width:0}
 @media(max-width:700px){#ad600s-price-workspace .pw-sales-history>div{grid-template-columns:120px minmax(0,1fr)}#ad600s-price-workspace .pw-sales-history>div>small{grid-column:2}}
+</style><style id="pw-handover-sidebar-style">
+#ad600s-price-workspace .pw-side-data-actions{display:grid;gap:4px;padding-bottom:6px;border-bottom:1px solid #ffffff18}
+#ad600s-price-workspace .pw-side-data-actions button{width:100%;text-align:left;font:inherit;font-size:.79rem;line-height:1.4;padding:9px 10px;color:#e3e9ff;background:#ffffff09;border:1px solid #ffffff1c;border-radius:6px}
+#ad600s-price-workspace .pw-side-data-actions button:hover:not(:disabled){background:#ffffff15;border-color:#8f9df4}
+#ad600s-price-workspace .pw-side-data-actions button:focus-visible{outline:2px solid #a7b2ff;outline-offset:2px}
+#ad600s-price-workspace .pw-side-data-actions button:disabled{opacity:.5;cursor:wait}
+#ad600s-price-workspace .pw-local-filebar [data-management="downloads"]{display:none!important}
+@media(max-width:700px){#ad600s-price-workspace .pw-side-data-actions{grid-template-columns:1fr 1fr;border-bottom-color:var(--pw-line)}#ad600s-price-workspace .pw-side-data-actions button{color:var(--pw-blue);border-color:var(--pw-line);background:var(--pw-bg);font-size:.75rem}}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -1783,7 +1791,7 @@ async function requestSharedFiles(){
 async function desktopRequest(route,data={}){
   if(LOCAL_FROZEN)throw Error('分享网页不连接电脑数据库。');
   let response;
-  try{response=await fetch('http://127.0.0.1:8770/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:LOCAL_PAYLOAD.demo?'demo':'main'}),signal:AbortSignal.timeout(route==='auto/register'?60000:15000)});}
+  try{response=await fetch((/^127\.0\.0\.1$|^localhost$/.test(location.hostname)?location.origin:'http://127.0.0.1:8770')+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({...data,space:LOCAL_PAYLOAD.demo?'demo':'main'}),signal:AbortSignal.timeout(route==='auto/register'?60000:15000)});}
   catch{throw Error('暂时无法连接电脑数据库。请双击“启动自动版.cmd”，保留当前页面后重试。');}
   const result=await response.json();if(!response.ok||!result.ok)throw Object.assign(Error(result.message||'电脑数据库保存失败。'),{conflict:result.conflict});return result.result;
 }
@@ -3836,7 +3844,7 @@ const localBar=document.createElement('section');localBar.className='pw-local-fi
 localBar.innerHTML=`<div class="pw-local-actions"><button type="button" class="pw-button pw-primary" data-local="edit">开始编辑</button><button type="button" class="pw-button" data-local="save" hidden>立即保存</button><button type="button" class="pw-button pw-primary" data-local="exit" hidden>保存并退出编辑</button><button type="button" class="pw-button" data-local="share">导出分享网页</button><button type="button" class="pw-button" data-local="reload">重新读取电脑数据</button></div>`;
 root.querySelector('.pw-main').prepend(localBar);
 const localStoragePanel=document.createElement('section');localStoragePanel.className='pw-local-storage';localStoragePanel.setAttribute('aria-label','保存与备份');
-localStoragePanel.innerHTML=`<details class="pw-local-storage-drawer" open><summary><i aria-hidden="true"></i><span id="pw-local-status" role="status"></span></summary><div class="pw-local-storage-content"><small id="pw-local-detail"></small><details class="pw-local-location"><summary>数据库位置</summary><code id="pw-local-location"></code></details><div class="pw-local-backup-actions"><button type="button" data-local="backup-center">自动备份与恢复</button><button type="button" data-local="backup">导出业务备份</button><button type="button" data-local="import-backup">导入业务备份</button><details class="pw-local-extra-downloads"><summary>更多下载</summary><button type="button" data-action="download-csv">下载价格 CSV</button><button type="button" data-action="download-settings">下载计算器设置</button></details><small class="pw-local-storage-note">电脑数据库实时保存 · 每日自动备份</small></div></div></details><input type="file" id="pw-local-open-file" accept=".json" hidden>`;
+localStoragePanel.innerHTML=`<details class="pw-local-storage-drawer" open><summary><i aria-hidden="true"></i><span id="pw-local-status" role="status"></span></summary><div class="pw-local-storage-content"><div class="pw-side-data-actions"><button type="button" data-local="downloads">导出/下载/备份</button><button type="button" data-local="handover">导出完整交接包</button></div><small id="pw-local-detail"></small><details class="pw-local-location"><summary>数据库位置</summary><code id="pw-local-location"></code></details><div class="pw-local-backup-actions"><button type="button" data-local="backup-center">自动备份与恢复</button><button type="button" data-local="backup">导出业务备份</button><button type="button" data-local="import-backup">导入业务备份</button><small class="pw-local-storage-note">电脑数据库实时保存 · 每日自动备份</small></div></div></details><input type="file" id="pw-local-open-file" accept=".json" hidden>`;
 const localSidebar=root.querySelector('.pw-sidebar'),localMobileMedia=matchMedia('(max-width:700px)');
 function localPlaceStorage(){if(localMobileMedia.matches){root.querySelector('.pw-main').before(localStoragePanel);}else localSidebar.append(localStoragePanel);localStoragePanel.querySelector('.pw-local-storage-drawer').open=!localMobileMedia.matches;}
 localPlaceStorage();localMobileMedia.addEventListener('change',localPlaceStorage);
@@ -3917,6 +3925,16 @@ function localShareHtml(){
 }
 function localBackup(){downloadText(JSON.stringify(localEnvelope(),null,2),'价格项目备份_'+TODAY+'.price.json','application/json');}
 downloadBackup=localBackup;
+async function downloadHandoverPackage(){
+  if(!localConnected)throw Error('请先连接电脑数据库。');
+  if(localSaving)await localSaving;
+  if(maintenance&&localChanged())await localWriteProject();
+  if(maintenance&&localChanged())throw Error('仍有数据正在保存，请保存后再导出。');
+  const origin=/^127\.0\.0\.1$|^localhost$/.test(location.hostname)?location.origin:'http://127.0.0.1:8770';
+  const response=await fetch(origin+'/api/handover/export',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:'{}',signal:AbortSignal.timeout(120000)});
+  if(!response.ok){let message='交接包生成失败。';try{message=(await response.json()).message||message;}catch{}throw Error(message);}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download='价格工作台_完整交接包_'+TODAY+'.zip';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setSaveStatus('已生成完整交接包');
+}
 function localPreview(){
   const events=checkedEvents().filter(e=>e.selected!==false),p=planPreview(allRows(),state.activeAsin,events);
   applicationPreview={...p,asin:state.activeAsin,key:proposalKey(),events};
@@ -3946,11 +3964,12 @@ document.addEventListener('click',async event=>{
   if(action==='edit'&&localConnected){localEditCheckpoint();maintenance=true;localError='';renderAll();localSync();}
   if(action==='reload')await localReload();if(action==='save'){await localWriteProject();localEditCheckpoint();}if(action==='exit')await localFinish();
   if(action==='share'){downloadText(localShareHtml(),'价格工作台_分享_'+TODAY+'.html','text/html;charset=utf-8');setSaveStatus('已导出固定数据分享网页');}
+  if(action==='downloads')showDownloads();if(action==='handover'){b.disabled=true;b.textContent='正在打包…';try{await downloadHandoverPackage();}finally{b.disabled=false;b.textContent='导出完整交接包';}}
   if(action==='backup')localBackup();if(action==='import-backup'&&maintenance)$('pw-local-open-file').click();
   if(action==='backup-center')await localBackups();if(action==='close-backups')closeX('pw-local-backups');
   if(action==='make-backup'){await desktopRequest('backup');await localBackups();}
   if(action==='restore-db'&&maintenance&&confirm('将用此备份恢复电脑数据，当前数据会先自动备份。确定继续？')){if(localChanged()&&!await localWriteProject())return;await desktopRequest('restore',{name:b.dataset.backupName,expectedRevision:localRevision});closeX('pw-local-backups');await localReload(true);}
- }catch(error){localFailure(error);}finally{localSync();}
+ }catch(error){if(action==='handover')alertMessage(error.message);else localFailure(error);}finally{localSync();}
 },true);
 $('pw-local-open-file').addEventListener('change',async event=>{
  const file=event.target.files[0];if(!file||LOCAL_FROZEN||!maintenance)return;
@@ -4374,8 +4393,11 @@ const managementPersist=persist;
 persist=function(...args){if(localDiscarding)return;return managementPersist(...args);};
 const managementLocalSync=localSync;
 localSync=function(){managementLocalSync();managementExit.hidden=LOCAL_FROZEN||!maintenance;managementExit.disabled=!!localSaving||localDiscarding;
-  managementDownloadButton.hidden=LOCAL_FROZEN;managementDownloadButton.textContent='导出/下载';
+  // Export, backup and handover actions live in the durable-storage drawer.
+  managementDownloadButton.hidden=true;managementDownloadButton.textContent='导出/下载';
   const note=localStoragePanel.querySelector('.pw-local-storage-note');if(note)note.textContent='本机自动保存 · 每日备份 · 可放弃本轮编辑';
+  const handover=localStoragePanel.querySelector('[data-local="handover"]');if(handover){handover.hidden=LOCAL_FROZEN;handover.disabled=!localConnected||!allRows().length;handover.title=localConnected?'发送程序与当前数据给同事':'请先连接电脑数据库';}
+  const downloads=localStoragePanel.querySelector('[data-local="downloads"]');if(downloads)downloads.hidden=LOCAL_FROZEN;
   if(maintenance&&localEditBaseline&&localSessionChanged()&&!localChanged()&&!localSaving&&!localError)$('pw-local-detail').textContent='本轮修改已自动保存；“退出编辑”仍可选择放弃。';
 };
 function showDownloads(){
@@ -4925,7 +4947,7 @@ function snapshotThumbnailHtml(snapshot){
 }
 async function snapshotBlob(id,thumbnail){
   if(LOCAL_FROZEN||!localConnected)throw Error('请连接保存该快照的电脑数据库。');
-  const response=await fetch('http://127.0.0.1:8770/api/auto/snapshot-image',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({space:'main',id,thumbnail}),signal:AbortSignal.timeout(15000)});
+  const response=await fetch((/^127\.0\.0\.1$|^localhost$/.test(location.hostname)?location.origin:'http://127.0.0.1:8770')+'/api/auto/snapshot-image',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({space:'main',id,thumbnail}),signal:AbortSignal.timeout(15000)});
   if(!response.ok){let result;try{result=await response.json();}catch{}throw Error(result?.message||'快照读取失败，请重试。');}
   if(!/^image\//.test(response.headers.get('Content-Type')||''))throw Error('快照格式无效。');
   return URL.createObjectURL(await response.blob());
@@ -5384,7 +5406,7 @@ if(!LOCAL_FROZEN){const b=root.querySelector('[data-auto="open"]');if(b)b.textCo
 // ERP query screenshots are local, cached thumbnails; full images load only on click.
 const queryThumbs=new Map(),queryFull=new Map();
 async function queryBlob(id,index,thumbnail){
-  const response=await fetch('http://127.0.0.1:8770/api/auto/query-image',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({space:'main',id,index,thumbnail}),signal:AbortSignal.timeout(15000)});
+  const response=await fetch((/^127\.0\.0\.1$|^localhost$/.test(location.hostname)?location.origin:'http://127.0.0.1:8770')+'/api/auto/query-image',{method:'POST',headers:{'Content-Type':'application/json','X-Price-Client':'price-desktop-workbench'},body:JSON.stringify({space:'main',id,index,thumbnail}),signal:AbortSignal.timeout(15000)});
   if(!response.ok){const body=await response.json().catch(()=>({}));throw Error(body.message||'查询截图暂不可用');}
   return URL.createObjectURL(await response.blob());
 }
@@ -6243,7 +6265,7 @@ openEditor=function(id,...args){const result=issuePreviousEditor(id,...args),row
 // enter the workbench's shared state or GitHub storage.
 function healthWatchOpen(){
   let dialog=$('pw-watch-dialog');
-  if(!dialog){root.insertAdjacentHTML('beforeend','<dialog id="pw-watch-dialog" class="pw-upgrade-dialog" aria-label="钉钉机器人设置"><div class="pw-detail-head"><h2>钉钉机器人 · 异常推送</h2><button type="button" class="pw-quiet-button" data-watch-close>关闭</button></div><iframe title="钉钉机器人设置" src="http://127.0.0.1:8770/alerts"></iframe></dialog>');dialog=$('pw-watch-dialog');dialog.querySelector('[data-watch-close]').onclick=()=>dialog.close();}
+  if(!dialog){root.insertAdjacentHTML('beforeend','<dialog id="pw-watch-dialog" class="pw-upgrade-dialog" aria-label="钉钉机器人设置"><div class="pw-detail-head"><h2>钉钉机器人 · 异常推送</h2><button type="button" class="pw-quiet-button" data-watch-close>关闭</button></div><iframe title="钉钉机器人设置" src="http://127.0.0.1:8770/alerts"></iframe></dialog>');dialog=$('pw-watch-dialog');if(/^127\.0\.0\.1$|^localhost$/.test(location.hostname))dialog.querySelector('iframe').src=location.origin+'/alerts';dialog.querySelector('[data-watch-close]').onclick=()=>dialog.close();}
   if(!dialog.open)dialog.showModal();
 }
 
@@ -6883,7 +6905,7 @@ gridRenderBody=function(...args){const out=reviewGrid(...args);for(const b of $(
 
 if(typeof showDownloads==='function'){
  showDownloads=function(){showX('pw-management-dialog',`<div class="pw-detail-head"><h2>导出/下载/备份</h2><button class="pw-quiet-button" data-management="close">关闭</button></div><div class="pw-export-actions"><button class="pw-button" data-management="share-html">导出分享网页</button><button class="pw-button" data-action="download-csv">下载价格 CSV（横向）</button><button class="pw-button" data-management="settings">下载计算器设置</button><button class="pw-button" data-management="backup">导出业务备份</button><button class="pw-button" data-local="import-backup" ${maintenance?'':'disabled'}>导入业务备份</button><button class="pw-button" data-local="backup-center">自动备份与恢复</button></div>`);};
- const reviewLocalSync=localSync;localSync=function(...args){const out=reviewLocalSync(...args);managementDownloadButton.textContent='导出/下载/备份';const b=$('pw-management-dialog')?.querySelector('[data-local="import-backup"]');if(b)b.disabled=!maintenance;return out;};
+ const reviewLocalSync=localSync;localSync=function(...args){const out=reviewLocalSync(...args);managementDownloadButton.textContent='导出/下载/备份';managementDownloadButton.hidden=true;const b=$('pw-management-dialog')?.querySelector('[data-local="import-backup"]');if(b)b.disabled=!maintenance;return out;};
 }
 if(typeof openAutoDialog==='function'){
  const reviewOpenAuto=openAutoDialog;openAutoDialog=async function(...args){const out=await reviewOpenAuto(...args),box=$('pw-auto-dialog'),summary=box.querySelector('.pw-sync-settings>summary');if(summary)summary.textContent='连接设置（中台 / 领星共用）';for(const [id,text] of [['pw-auto-browser','共用浏览器'],['pw-auto-profile','共用登录配置目录']]){const input=$(id);if(input?.parentElement.firstChild?.nodeType===Node.TEXT_NODE)input.parentElement.firstChild.textContent=text;}box.querySelector('.pw-shared-login-note')?.remove();return out;};
