@@ -1204,6 +1204,7 @@ function findImportHeader(matrix){
    const raw=String(value).trim(),zone=raw.match(/(Z|[+-]\d{2}:?\d{2})$/)?.[1]||'+08:00',stamp=new Date(`${date}T${time}${zone}`).toISOString();
    return{date:importBusinessDay(stamp,site),stamp,hasTime:true};
 }
+function importStamp(value){const text=String(value||'');return Date.parse(text+(/(?:Z|[+-]\d{2}:?\d{2})$/.test(text)?'':text.includes('T')?'+08:00':'T00:00:00+08:00'))||0;}
 function prepareImport(table,existing,options={}){
   const mapping=options.mapping||table.mapping,today=options.today||TODAY;
   const issues=[],skipped=[],groups=new Map();
@@ -1237,23 +1238,23 @@ function prepareImport(table,existing,options={}){
     if(patch.type)patch.event=patch.type==='平销'?'':patch.type;
     const note=String(get(cells,'note')??'').trim();if(note)patch.note=note;
     if(['actual','plan'].includes(rowStatus))patch.note=recordNoteText(rowStatus,recordNoteParts(note).detail);
-    const status=recordStatus({...patch,note:patch.note||''},today),key=asin+'|'+date.date+'|'+status;
+    const status=recordStatus({...patch,note:patch.note||''},today),key=asin+'|'+siteCode+'|'+date.date+'|'+status;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push({patch,status,stamp:date.stamp,hasTime:date.hasTime,line});
   }
   const changes=[];let collapsed=0;
   for(const entries of groups.values()){
     collapsed+=entries.length-1;
-    entries.sort((a,b)=>a.stamp.localeCompare(b.stamp)||a.line-b.line);
-    const latest=entries.at(-1),ties=entries.filter(v=>v.stamp===latest.stamp);
+    entries.sort((a,b)=>importStamp(a.stamp)-importStamp(b.stamp)||a.line-b.line);
+    const latest=entries.at(-1),ties=entries.filter(v=>importStamp(v.stamp)===importStamp(latest.stamp));
     const signatures=new Set(ties.map(v=>JSON.stringify([v.patch.price,v.patch.list??null,v.patch.event??null,v.patch.eventPrice??null,v.patch.type??null])));
     if(signatures.size>1){issues.push({line:latest.line,message:latest.patch.date+' 同一时间有不同价格，需先处理冲突'});continue;}
-    const sameDay=existing.filter(row=>rowAsin(row)===latest.patch.asin&&row.date===latest.patch.date),incomingActual=groups.has(latest.patch.asin+'|'+latest.patch.date+'|actual');
+    const sameDay=existing.filter(row=>rowAsin(row)===latest.patch.asin&&(row.site||state.products?.[rowAsin(row)]?.site||'US')===latest.patch.site&&row.date===latest.patch.date),incomingActual=groups.has(latest.patch.asin+'|'+latest.patch.site+'|'+latest.patch.date+'|actual');
     if(latest.status==='plan'&&(incomingActual||sameDay.some(row=>recordStatus(row,today)==='actual'))){skipped.push({line:latest.line,message:latest.patch.date+' 已有实际价格，跳过同日计划'});continue;}
     const matches=sameDay.filter(row=>recordStatus(row,today)===latest.status).sort((a,b)=>String(b.sourceTime||'').localeCompare(String(a.sourceTime||''))||a.id.localeCompare(b.id));
     if(latest.status!=='actual'&&matches.length>1){issues.push({line:latest.line,message:latest.patch.date+' 已有重复的同类记录，请先核对'});continue;}
     const before=matches[0]||(latest.status==='actual'?sameDay.find(row=>recordStatus(row,today)==='plan'):null)||null;
-    if(before?.sourceTime&&before.sourceTime>latest.stamp){skipped.push({line:latest.line,message:latest.patch.date+' 已保存更晚抓取记录'});continue;}
+    if(before?.sourceTime&&importStamp(before.sourceTime)>importStamp(latest.stamp)){skipped.push({line:latest.line,message:latest.patch.date+' 已保存更晚抓取记录'});continue;}
     const after={...(before||{note:'',type:'平销',list:null,event:'',eventPrice:null}),...latest.patch};
     if(!String(get(table.rows[latest.line-2]||[],'note')??'').trim()&&before)after.note=recordNoteText(latest.status,recordNoteParts(before.note).detail);
     if(latest.status==='actual')after.note=recordNoteText('actual',recordNoteParts(after.note).detail);

@@ -1,5 +1,5 @@
 import {createRequire} from 'node:module';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,access} from 'node:fs/promises';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -8,8 +8,16 @@ import {ensureErpLogin} from './login_helpers.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const require=createRequire(import.meta.url);
 function playwright(){try{return require(join(here,'runtime/node_modules/playwright'));}catch{return require(join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}}
-const report=(stage,progress)=>process.stdout.write(JSON.stringify({stage,progress})+'\n');
+const report=(stage,progress,extra={})=>process.stdout.write(JSON.stringify({stage,progress,...extra})+'\n');
 const exact=(page,text)=>page.getByText(text,{exact:true}).filter({visible:true}).first();
+export async function waitIfPaused(config){
+  if(!config.pauseControl)return;
+  let paused=false;
+  try{await access(config.pauseControl);paused=true;}catch{}
+  if(!paused)return;
+  report('已暂停，等待继续',30,{paused:true});
+  while(true){try{await access(config.pauseControl);}catch{report('继续执行',31);return;}await new Promise(r=>setTimeout(r,500));}
+}
 export function dollars(value){const match=String(value||'').replaceAll(',','').match(/(?:US\s*\$|USD\s*|\$)\s*(\d+(?:\.\d{1,2})?)/i);return match?Number(match[1]):null;}
 export function couponValue(text,offer){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
@@ -214,6 +222,7 @@ export async function queryReport(page,frame,{asin,site,start,end}){
   return {start,end,asin,site,total:body.data.total,from:payload.crawlTime0,to:payload.crawlTime1};
 }
 async function exportPrices(context,config){
+  await waitIfPaused(config);
   if(process.platform==='win32'){
     const running=execFileSync('tasklist',['/FI','IMAGENAME eq DingTalk.exe','/NH'],{encoding:'utf8',windowsHide:true});
     if(!/DingTalk\.exe/i.test(running))throw Error('未检测到钉钉在线，请先打开并登录钉钉，再导入中台价格表。');
@@ -223,6 +232,7 @@ async function exportPrices(context,config){
   const erpUrl=config.loginUrl||'https://erp.topdon.com.cn/erp/#/wel/index';
   await page.goto(erpUrl,{waitUntil:'domcontentloaded',timeout:45000});
   const active=await ensureErpLogin(context,page,erpUrl,{timeout:120000,log:message=>report(message,10)});
+  await waitIfPaused(config);
   if(config.kind==='login'){report('中台登录完成',100);return{loggedIn:true};}
   await exact(active,'市场分析').click({timeout:12000});
   if(!await exact(active,'价格数据报表').isVisible().catch(()=>false))await exact(active,'Amazon').click({timeout:10000});
@@ -239,10 +249,13 @@ async function exportPrices(context,config){
   await mkdir(config.downloadDir,{recursive:true});
   const files=[],queries=[],queryEvidence=[];
   for(let i=0;i<config.ranges.length;i++){
+    await waitIfPaused(config);
     const [start,end]=config.ranges[i];report(`下载第${i+1}/${config.ranges.length}段：${start} 至 ${end}`,20+i*23);
     await selectReportDates(frame,start,end);
     await asinInput.click();
+    await waitIfPaused(config);
     const query=await queryReport(active,frame,{asin:config.asin,site:config.site,start,end});queries.push(query);
+    await waitIfPaused(config);
     if(query.total===0){
       const file=`erp-range-${String(i+1).padStart(3,'0')}.png`;
       await active.screenshot({path:join(dirname(config.output),file),fullPage:false});
@@ -253,8 +266,9 @@ async function exportPrices(context,config){
     const suggested=download.suggestedFilename();if(!/\.xlsx$/i.test(suggested))throw Error('中台导出未返回 XLSX 文件，请手动检查报表。');
     const filename=join(config.downloadDir,`中台价格_${config.asin}_${start}_${end}_${Date.now()}.xlsx`);
     await download.saveAs(filename);files.push(filename);
+    await waitIfPaused(config);
   }
-  report('合并去重并生成取数预览',94);return{files,queries,queryEvidence};
+  await waitIfPaused(config);report('合并去重并生成取数预览',94);return{files,queries,queryEvidence};
 }
 
 export async function setRegion(page,postalCode){

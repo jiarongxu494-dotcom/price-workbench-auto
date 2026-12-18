@@ -16,7 +16,7 @@ from storage import Database, Handler, CLIENT, MAX_BYTES, Conflict
 from automation import Automation
 from evidence import snapshot_image, query_image
 
-BUILD = '2026.12.18-site-sync-r1'
+BUILD = '2026.12.18-site-sync-r3'
 
 
 class AutoHandler(Handler):

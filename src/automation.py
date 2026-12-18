@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from datetime import datetime, date, timedelta, timezone
 from pathlib import Path
@@ -14,10 +15,11 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from storage import Conflict
 from evidence import snapshot_image_path
-from sales import normalize_sales, merge_sales, business_today
+from sales import normalize_sales, merge_sales, business_today, SITE_INFO
 from price_watch import PriceWatch, inspect as inspect_offer
 from shared_monitor import (norm_store, expected_store, store_matches, parse_instant, frontend_error,
                             transient_error, scene_for, scene_slots, due_slot, beijing_schedule_times)
+from business_dates import erp_instant, site_day, day_range, grouped_days, erp_query_ranges
 
 BEIJING = timezone(timedelta(hours=8))
 PRICE_TIMES = ("02:00", "08:00", "20:00")
@@ -102,7 +104,7 @@ def default_downloads(settings=None):
     return Path.home() / "Downloads"
 
 
-def parse_reports(files, asin, site, ranges):
+def parse_reports(files, asin, site, ranges, business_days=None):
     """Read the real ERP schema, including exports with incorrect sheet dimensions."""
     from openpyxl import load_workbook
     captures, missing, issues = [], [], []
@@ -147,12 +149,13 @@ def parse_reports(files, asin, site, ranges):
                     continue
                 value = get("time")
                 try:
-                    capture_time = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("/", "-").strip())
+                    capture_time = erp_instant(value)
                 except (ValueError, TypeError):
                     issues.append(f"第{offset}行抓取时间无效，已跳过")
                     continue
-                day = capture_time.date().isoformat()
-                if not ranges[index][0] <= day <= ranges[index][1]:
+                query_day = capture_time.astimezone(BEIJING).date().isoformat()
+                day = site_day(capture_time, site)
+                if not ranges[index][0] <= query_day <= ranges[index][1] or business_days is not None and day not in business_days:
                     continue
                 price = money(get("price"))
                 if price is None:
@@ -164,7 +167,8 @@ def parse_reports(files, asin, site, ranges):
                                  "eventPrice": money(get("eventPrice")), "store": str(get("store") or "").strip(),
                                  "offerPrice": money(get("offerPrice")), "listPrice": money(get("listPrice")),
                                  "sourceTime": capture_time.isoformat(timespec="seconds"),
-                                 "sourceTimezone": "中台导出时间（原始值）", "site": site,
+                                 "sourceTimezone": "Asia/Shanghai", "sourceTimeRaw": str(value), "businessDate": day,
+                                 "businessTimezone": SITE_INFO[site][0], "site": site,
                                  "name": str(get("name") or asin).strip(), "source": "中台导出", "note": ""})
                 count += 1
         finally:
@@ -173,11 +177,13 @@ def parse_reports(files, asin, site, ranges):
             missing.append(ranges[index])
     by_time = {}
     for capture in captures:
-        key = (capture["asin"], capture["sourceTime"])
+        key = (capture["asin"], capture_order(capture))
         if key in by_time and by_time[key]["price"] != capture["price"]:
             raise ValueError("同一抓取时间出现不同价格，请手动上传原始表核对。")
         by_time[key] = capture
-    return sorted(by_time.values(), key=lambda r: r["sourceTime"]), missing, issues
+    if business_days is not None:
+        missing = grouped_days(set(business_days)-{r['date'] for r in by_time.values()})
+    return sorted(by_time.values(), key=capture_order), missing, issues
 
 
 def build_preview(project, captures):
@@ -185,13 +191,13 @@ def build_preview(project, captures):
     latest = {}
     for row in captures:
         key = row["asin"] + "|" + row["date"]
-        if key not in latest or row["sourceTime"] > latest[key]["sourceTime"]:
+        if key not in latest or capture_order(row) > capture_order(latest[key]):
             latest[key] = row
     preview = []
     for key, incoming in sorted(latest.items()):
         matches = [r for r in existing if r.get("asin") == incoming["asin"] and r["date"] == incoming["date"]
                    and r.get('site', incoming.get('site', 'US')) == incoming.get('site', 'US')]
-        current = max(matches, key=lambda r: (actual(r), r.get("sourceTime", "")), default=None)
+        current = max(matches, key=lambda r: (actual(r), capture_order(r)), default=None)
         conflict = bool(current and actual(current) and any(
             current.get(k) != incoming.get(k) for k in ("price", "list", "type")))
         preview.append({"key": key, "incoming": incoming, "current": current, "conflict": conflict,
@@ -265,10 +271,14 @@ class Automation:
             conn.execute("CREATE TABLE IF NOT EXISTS auto_jobs(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
             conn.execute("CREATE TABLE IF NOT EXISTS auto_snapshots(id TEXT PRIMARY KEY,asin TEXT,day TEXT,time TEXT,payload TEXT NOT NULL)")
             conn.execute("CREATE INDEX IF NOT EXISTS auto_snapshots_asin_time ON auto_snapshots(asin,time DESC)")
+            conn.execute("CREATE TABLE IF NOT EXISTS auto_sales_snapshots(id TEXT PRIMARY KEY,asin TEXT,site TEXT,store TEXT,day TEXT,time TEXT,payload TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS auto_sales_day ON auto_sales_snapshots(asin,site,day,time DESC)")
             conn.execute("CREATE TABLE IF NOT EXISTS auto_slots(id TEXT PRIMARY KEY,time TEXT NOT NULL)")
         for job in self.list_json("auto_jobs"):
             if job["status"] in ("queued", "running"):
                 self.update_job(job["id"], status="failed", stage="上次执行被中断，请重试", finishedAt=stamp())
+            elif job.get('kind')=='import' and job['status']=='preview' and job.get('dateRuleVersion')!='site-beijing-v1':
+                self.update_job(job['id'],status='outdated',stage='日期已改为站点日期，请重新导入生成预览')
         settings = self.config()
         if settings.get('scheduleVersion') != 2:
             settings.update(scheduleVersion=2, priceEffectiveAt=stamp(), salesEffectiveAt=stamp())
@@ -394,7 +404,7 @@ class Automation:
         task_id = task_id or uuid.uuid4().hex
         task = {**previous, **target, "id": task_id, "enabled": bool(data.get("enabled", True)),
                 "createdAt": previous.get("createdAt", stamp()), "updatedAt": stamp(),
-                "startDate": previous.get("startDate", now().astimezone(BEIJING).date().isoformat())}
+                "startDate": previous.get("startDate", business_today(target['site']))}
         task['salesEnabled'] = bool(data.get('salesEnabled', previous.get('salesEnabled', False)))
         if previous and any(previous.get(k)!=target[k] for k in ('asin','site','store')):
             for key in ('salesInitialImported','storeId','sourceStore','salesLastStatus','salesLastRunAt','salesLastMessage'):task.pop(key,None)
@@ -423,28 +433,23 @@ class Automation:
             days = sorted({date.fromisoformat(day).isoformat() for day in days})
         except (ValueError, TypeError):
             raise ValueError("补录日期格式无效。")
-        if days[-1] > now().astimezone(BEIJING).date().isoformat():
+        if days[-1] > business_today(target['site']):
             raise ValueError("未来日期不能从中台补录实际价格。")
         target["dates"] = days
         return target
 
     def import_ranges(self, target):
-        days = target.get("dates")
-        if not days:
-            return split_ranges(now().astimezone(BEIJING).date().isoformat())
-        ranges = []
-        for day in days:
-            if (ranges and date.fromisoformat(day) == date.fromisoformat(ranges[-1][1]) + timedelta(days=1)
-                    and (date.fromisoformat(day) - date.fromisoformat(ranges[-1][0])).days < 30):
-                ranges[-1][1] = day
-            else:
-                ranges.append([day, day])
-        return ranges
+        return erp_query_ranges(self.import_days(target), target['site'], now().astimezone(BEIJING).date().isoformat())
+
+    def import_days(self, target):
+        last = business_today(target['site'])
+        return target.get('dates') or day_range((date.fromisoformat(last)-timedelta(days=89)).isoformat(), last)
 
     def snapshots(self, asin, day):
         with self.db.connect() as conn:
             rows = [(r[0], json.loads(r[1])) for r in conn.execute("SELECT id,payload FROM auto_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
             jobs = {r[0]: json.loads(r[1]) for r in conn.execute('SELECT id,payload FROM auto_jobs')}
+            sales = [(r[0], json.loads(r[1])) for r in conn.execute("SELECT id,payload FROM auto_sales_snapshots WHERE asin=? AND day=? ORDER BY time DESC", (asin, day))]
         result = []
         for identity, row in rows:
             job = jobs.get(row.get('captureId') or row.get('snapshotJobId'), {})
@@ -453,7 +458,9 @@ class Automation:
             executed = row.get('executedAt') or row.get('capturedAt') or row.get('fallbackAt') or job.get('finishedAt') or job.get('createdAt')
             result.append({**row, 'executedAt': executed, 'originalPriceTime': row.get('sourceTime'),
                            'snapshotId': identity, 'hasImage': bool(snapshot_image_path(self, identity))})
-        return sorted(result, key=lambda r: parse_instant(r.get('executedAt') or r.get('sourceTime')) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+        sales_result = [{**row, 'snapshotId': identity, 'executedAt': row.get('executedAt') or row.get('sourceTime'), 'kind': 'sales'} for identity,row in sales]
+        return {'priceItems': sorted(result, key=lambda r: parse_instant(r.get('executedAt') or r.get('sourceTime')) or datetime.min.replace(tzinfo=timezone.utc), reverse=True),
+                'salesItems': sorted(sales_result, key=lambda r: parse_instant(r.get('executedAt') or r.get('sourceTime')) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)}
 
     def reference_evidence(self, data):
         asin = str(data.get('asin') or '').strip().upper()
@@ -568,6 +575,41 @@ class Automation:
         with self.db.connect() as conn:
             conn.execute("INSERT OR IGNORE INTO auto_snapshots VALUES(?,?,?,?,?)", (identity, row["asin"], row["date"], row["sourceTime"], json.dumps(payload, ensure_ascii=False)))
 
+    def record_sales(self, row, job, status='success', error=None):
+        payload = {**row, 'kind': 'sales', 'captureStatus': status, 'error': error,
+                   'captureId': job['id'], 'executedAt': stamp(), 'source': row.get('source') or '领星销量'}
+        identity = hashlib.sha256('|'.join((job['id'], row['site'], row['store'], row['asin'], row['date'])).encode()).hexdigest()
+        with self.db.connect() as conn:
+            conn.execute('INSERT OR REPLACE INTO auto_sales_snapshots VALUES(?,?,?,?,?,?,?)',
+                         (identity,row['asin'],row['site'],row['store'],row['date'],payload['executedAt'],json.dumps(payload,ensure_ascii=False)))
+
+    def sales_history(self, asin, day, site, store):
+        with self.db.connect() as conn:
+            saved = [json.loads(r[0]) for r in conn.execute('SELECT payload FROM auto_sales_snapshots WHERE asin=? AND site=? AND day=? ORDER BY time DESC',(asin,site,day))]
+        rows = list(saved)
+        current = (self.db.load().get('project') or {}).get('state',{}).get('salesDaily',[])
+        rows.extend({**r,'kind':'sales','captureStatus':'success','executedAt':r.get('sourceTime')} for r in current)
+        # Older versions kept real worker outputs, but no independent history table.
+        # Read those actual observations; never invent an earlier daily total.
+        for job in self.list_json('auto_jobs'):
+            target=job.get('target',{})
+            if job.get('kind') not in ('sales-import','sales-daily') or target.get('asin')!=asin or target.get('site','US')!=site or norm_store(target.get('store'))!=norm_store(store):
+                continue
+            if not re.fullmatch(r'[a-f0-9]{32}',job['id']):continue
+            try:
+                result=json.loads((self.jobs_dir/job['id']/'result.json').read_text('utf8'))
+                if not result.get('ok'):continue
+                actual_rows=normalize_sales(result.get('rows',[]),{**target,**result.get('selection',{})})
+                rows.extend({**r,'kind':'sales','captureStatus':'success','executedAt':job.get('finishedAt') or r.get('sourceTime'),'captureId':job['id']} for r in actual_rows)
+            except (OSError,ValueError,TypeError,KeyError):
+                continue
+        unique={}
+        for row in rows:
+            if row.get('asin')!=asin or row.get('site')!=site or row.get('date')!=day or norm_store(row.get('store'))!=norm_store(store):continue
+            key=(row.get('captureStatus','success'),row.get('sourceTime'),row.get('units'),row.get('sales'))
+            unique.setdefault(key,row)
+        return sorted(unique.values(),key=lambda r:parse_instant(r.get('executedAt') or r.get('sourceTime')) or datetime.min.replace(tzinfo=timezone.utc),reverse=True)
+
     def start(self, kind, target, task_id=None, slot=None):
         if kind not in ('capture','watch','import','login','sales-login','sales-import','sales-daily'):
             raise ValueError('自动化任务类型无效。')
@@ -596,7 +638,7 @@ class Automation:
 
     def run_worker(self, config, folder, job_id):
         folder.mkdir(parents=True, exist_ok=True)
-        config = {**config, 'output': str(folder / 'result.json')}
+        config = {**config, 'output': str(folder / 'result.json'), 'pauseControl': str(folder / 'pause.flag')}
         (folder / 'input.json').write_text(json.dumps(config), encoding='utf-8')
         worker = 'lingxing_worker.mjs' if config['kind'].startswith('sales-') else 'browser_worker.mjs'
         command = [self.node_runtime(), str(self.root / worker), str(folder / 'input.json')]
@@ -611,27 +653,60 @@ class Automation:
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
                 else:
                     child.kill()
-            timer = threading.Timer(900, terminate_worker)
+            stop_timer = threading.Event()
+            def watchdog():
+                active_seconds = 0
+                while not stop_timer.wait(1):
+                    # Manual pauses are not browser timeouts.
+                    if not self.get_job(job_id).get('pauseRequested'):
+                        active_seconds += 1
+                    if active_seconds >= 900:
+                        terminate_worker()
+                        return
+            timer = threading.Thread(target=watchdog, daemon=True)
             timer.start()
             try:
                 for line in child.stdout:
                     try:
                         item = json.loads(line)
                         if item.get('stage'):
-                            self.update_job(job_id, stage=str(item['stage'])[:300], progress=int(item.get('progress', 5)))
+                            pending = self.get_job(job_id).get('pauseRequested')
+                            self.update_job(job_id, stage='暂停中，当前步骤完成后暂停' if pending and not item.get('paused') else str(item['stage'])[:300],
+                                            paused=bool(item.get('paused')), progress=int(item.get('progress', 5)))
                     except (ValueError, TypeError):
                         pass
                 code = child.wait(timeout=10)
             finally:
-                timer.cancel()
+                stop_timer.set()
         output = folder / 'result.json'
         result = json.loads(output.read_text(encoding='utf-8')) if output.is_file() else {}
         if code or not result.get('ok'):
             raise ValueError(result.get('error', '浏览器执行器未完成，请重试。'))
         return result
 
+    def set_job_pause(self, job_id, paused):
+        with self.db.lock:
+            job = self.get_job(job_id)
+            if job['kind'] != 'import' or job['status'] not in ('queued', 'running'):
+                raise ValueError('只有正在执行的中台导入可以暂停或继续。')
+            flag = self.jobs_dir / job_id / 'pause.flag'
+            flag.parent.mkdir(parents=True, exist_ok=True)
+            if paused:
+                flag.write_text('pause', encoding='utf8')
+            elif flag.exists():
+                flag.unlink()
+            return self.update_job(job_id, pauseRequested=bool(paused), paused=False,
+                                   stage='暂停中，当前步骤完成后暂停' if paused else '正在继续执行')
+
+    def import_checkpoint(self, job_id):
+        while self.get_job(job_id).get('pauseRequested'):
+            self.update_job(job_id, paused=True, stage='已暂停')
+            time.sleep(0.2)
+        self.update_job(job_id, paused=False)
+
     def apply_fallback(self, job, files, day, reason):
-        captures, missing, issues = parse_reports(files, job['target']['asin'], job['target']['site'], [(day, day)])
+        query_ranges = erp_query_ranges([day], job['target']['site'], now().astimezone(BEIJING).date().isoformat())
+        captures, missing, issues = parse_reports(files, job['target']['asin'], job['target']['site'], query_ranges, {day})
         if not captures:
             raise ValueError('中台今日无有效数据，请手动上传价格。')
         observation = max(captures, key=capture_order)
@@ -694,6 +769,8 @@ class Automation:
                             if job.get('taskId') and not self.task(job['taskId'])['enabled']:raise ValueError('任务已暂停，未写入销量。')
                             current=self.db.load();self.db.create_backup()
                             self.db.save(merge_sales(current['project'],rows),current['revision'],'sales-'+job_id)
+                            for row in rows:
+                                self.record_sales(row, job)
                             if job.get('taskId'):
                                 task=self.task(job['taskId']);task.update(salesEnabled=True,**result.get('selection',{}))
                                 if job['kind']=='sales-import':task['salesInitialImported']=True
@@ -707,10 +784,12 @@ class Automation:
                     self.put('auto_config', 'loginStatus', {'status': 'connected', 'checkedAt': stamp(), 'message': '中台已连接'})
                     self.update_job(job_id, status="success", stage="中台登录成功，可以导入近90天价格", progress=100, finishedAt=stamp())
                 elif job["kind"] == "import":
-                    captures, missing, issues = parse_reports(result["files"], target["asin"], target["site"], config["ranges"])
+                    self.import_checkpoint(job_id)
+                    requested_days = set(self.import_days(target))
+                    captures, missing, issues = parse_reports(result["files"], target["asin"], target["site"], config["ranges"], requested_days)
                     if not captures:
                         confirmed_empty = bool(result.get('queries')) and all(q.get('total') == 0 for q in result['queries'])
-                        if not confirmed_empty:
+                        if not confirmed_empty and not captures and not target.get('dates'):
                             raise ValueError('中台查询有记录，但导出文件未解析到有效价格，请检查导出文件后重试。')
                         self.update_job(job_id, status="no_data", stage="所选日期中台无数据，请手动上传价格数据", progress=100, finishedAt=stamp(), missing=missing,
                                         queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), issues=issues)
@@ -718,12 +797,20 @@ class Automation:
                     current = self.db.load()
                     preview = build_preview(current["project"], captures)
                     represented = {item['incoming']['date'] for item in preview}
-                    all_dates = [(date.fromisoformat(a) + timedelta(days=d)).isoformat()
-                                 for a,b in config['ranges'] for d in range((date.fromisoformat(b)-date.fromisoformat(a)).days+1)]
-                    self.update_job(job_id, status="preview", stage="导出完成，请确认取数", progress=100,
-                                    expectedRevision=current["revision"], preview=preview, captures=captures,
-                                    missing=missing, issues=issues, missingDays=[d for d in all_dates if d not in represented], files=result["files"],
-                                    queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), finishedAt=stamp())
+                    all_dates = sorted(requested_days)
+                    # Pause and publication of the preview are serialized. A late
+                    # pause never lets this import silently advance to completion.
+                    while True:
+                        self.import_checkpoint(job_id)
+                        with self.db.lock:
+                            if self.get_job(job_id).get('pauseRequested'):
+                                continue
+                            self.update_job(job_id, status="preview", stage="导出完成，请确认取数", progress=100,
+                                            dateRuleVersion='site-beijing-v1',
+                                            expectedRevision=current["revision"], preview=preview, captures=captures,
+                                            missing=missing, issues=issues, missingDays=[d for d in all_dates if d not in represented], files=result["files"],
+                                            queries=result.get('queries', []), queryEvidence=result.get('queryEvidence', []), finishedAt=stamp())
+                            break
                 else:
                     observation = result["observation"]
                     context = self.current_price_context(target)
@@ -749,6 +836,10 @@ class Automation:
                     self.put('auto_config', 'loginStatus', {'status': 'failed', 'checkedAt': stamp(), 'message': '未连接，请检查钉钉登录'})
                 if job['kind'].startswith('sales-'):
                     self.put('auto_config','salesLoginStatus',{'status':'failed','checkedAt':stamp(),'message':message})
+                    if job['kind']=='sales-daily':
+                        today=business_today(target['site'])
+                        for day in day_range((date.fromisoformat(today)-timedelta(days=1)).isoformat(),today):
+                            self.record_sales({**target,'store':config['store'],'date':day,'units':None,'sales':None,'sourceTime':stamp(),'source':'领星每日同步'},job,'failed',message)
                 if job["kind"] in ('capture', 'watch'):
                     day = now().astimezone(BEIJING).date().isoformat()
                     if not front_returned:
@@ -756,8 +847,10 @@ class Automation:
                             if job.get('taskId') and not self.task(job['taskId'])['enabled']:
                                 raise ValueError('任务已暂停，未补取价格。')
                             self.update_job(job_id, status='running', stage='前台抓取失败，正在中台补取今日价格', progress=35)
-                            fallback = self.run_worker({**config, 'kind': 'import', 'ranges': [(day, day)]}, folder / 'erp-fallback', job_id)
-                            self.apply_fallback(job, fallback['files'], day, message)
+                            business_day = business_today(target['site'])
+                            query_ranges = erp_query_ranges([business_day], target['site'], now().astimezone(BEIJING).date().isoformat())
+                            fallback = self.run_worker({**config, 'kind': 'import', 'ranges': query_ranges}, folder / 'erp-fallback', job_id)
+                            self.apply_fallback(job, fallback['files'], business_day, message)
                         except Exception as fallback_error:
                             self.update_job(job_id, status='failed', stage='前台抓取失败；中台补取未完成：' + str(fallback_error)[:240],
                                             frontError=message, finishedAt=stamp())
@@ -802,6 +895,8 @@ class Automation:
             job = self.get_job(data.get("jobId"))
             if job["kind"] != "import" or job["status"] != "preview":
                 raise ValueError("此导入已处理或尚未完成。")
+            if job.get('dateRuleVersion')!='site-beijing-v1':
+                raise ValueError('日期规则已更新，请重新导入生成站点日期预览，再确认取数。')
             current = self.db.load()
             if data.get("expectedRevision") != current["revision"] or job["expectedRevision"] != current["revision"]:
                 raise Conflict("项目在预览后有更新，请重新生成取数预览，再确认导入。")
@@ -863,6 +958,9 @@ class Automation:
             task["url"] = "https://" + SITES[task["site"]]["domain"] + "/dp/" + task["asin"]
         jobs = sorted(self.list_json("auto_jobs"), key=lambda j: j["createdAt"], reverse=True)[:20]
         jobs = [{k: v for k, v in j.items() if k not in ("captures", "preview")} for j in jobs]
+        for job in jobs:
+            if job.get('kind')=='import' and job.get('status')=='preview' and job.get('dateRuleVersion')!='site-beijing-v1':
+                job.update(status='outdated',stage='日期已改为站点日期，请重新导入生成预览')
         schedule_file = self.directory / "schedule-status.json"
         try:
             schedule = json.loads(schedule_file.read_text(encoding="utf-8-sig"))
@@ -1003,10 +1101,15 @@ class Automation:
                 current = self.db.load()
                 job = self.update_job(job["id"], expectedRevision=current["revision"], preview=build_preview(current["project"], job["captures"]))
             return {k: v for k, v in job.items() if k != "captures"}
+        if route in ('job-pause', 'job-resume'):
+            return self.set_job_pause(data.get('id'), route == 'job-pause')
         if route == "import-commit":
             return self.commit_import(data)
         if route == "snapshots":
-            return {"items": self.snapshots(str(data.get("asin", "")), str(data.get("date", "")))}
+            asin,day=str(data.get("asin", "")),str(data.get("date", ""))
+            result = self.snapshots(asin, day)
+            store=str(data.get('store') or '')
+            return {"items": result['priceItems'], "salesItems": self.sales_history(asin,day,str(data.get('site') or 'US'),store) if store else result['salesItems']}
         if route == "run-due":
             return {"started": self.run_due()}
         raise ValueError("自动化操作不存在。")
