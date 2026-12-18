@@ -3364,7 +3364,7 @@ function phaseRenderRecordView(){
   phaseGroups=phaseRecordSegments();const range=currentRange(),editable=phaseEditable();
   const options=group=>plannerRules().map(rule=>option(rule.id,rule.name,group.rule?.id)).join('')+(!group.rule?option('__keep__',group.label,'__keep__'):'');
   const rows=phaseGroups.map(group=>`<tr class="pw-phase-record-row" data-phase-record="${group.id}" data-activity="${activityKey(group.rows[0])}"><td><select data-phase-field="rule" aria-label="活动" ${!editable?'disabled':''}>${options(group)}</select></td><td><span class="pw-phase-date"><input type="date" data-phase-field="start" aria-label="开始日期" value="${group.start}" ${!editable?'disabled':''}><small>${phaseWeekday(group.start)}</small></span></td><td><span class="pw-phase-date"><input type="date" data-phase-field="end" aria-label="结束日期" value="${group.end}" min="${group.start}" ${!editable?'disabled':''}><small>${phaseWeekday(group.end)}</small></span></td><td><input type="number" min="0.01" step="0.01" data-phase-field="price" aria-label="每日价格" value="${group.price??''}" ${!editable?'disabled':''}></td><td><select data-phase-field="status" aria-label="记录状态" ${!editable?'disabled':''}>${option('actual','实际',group.status)}${option('plan','计划',group.status)}${group.status==='pending'?option('pending','待确认','pending'):''}</select></td><td><div class="pw-phase-record-actions"><button type="button" class="pw-quiet-button" data-phase-basis="${group.id}">价格详情 ↗</button>${editable?`<button type="button" class="pw-button" data-phase-save="${group.id}">保存</button>`:''}</div></td></tr>`).join('');
-  $('pw-records').innerHTML=`<div class="pw-phase-record-view"><div class="pw-phase-record-caption"><strong>${dateText(range.start)} — ${dateText(range.end)}</strong><span>${phaseGroups.length} 个安排 · 与表格、日历共用每日记录</span></div>${phaseTimeline(phaseGroups,range.start,range.end,'record')}<div class="pw-phase-record-list">${rows?`<table class="pw-phase-record-table"><thead><tr><th>活动</th><th>开始日期</th><th>结束日期</th><th>每日价格 $</th><th>记录</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="pw-empty">当前筛选内没有每日价格记录。</div>'}</div><p id="pw-phase-record-error" class="pw-warn" role="alert"></p></div>`;
+  $('pw-records').innerHTML=`<div class="pw-phase-record-view"><div class="pw-phase-record-caption"><strong>${dateText(range.start)} — ${dateText(range.end)}</strong><span>${phaseGroups.length} 个安排 · 与表格、日历共用每日记录</span></div>${phaseTimeline(phaseGroups,range.start,range.end,'record')}<div class="pw-phase-record-list">${rows?`<table class="pw-phase-record-table"><thead><tr><th class="pw-phase-col-activity">活动</th><th class="pw-phase-col-date">开始日期</th><th class="pw-phase-col-date">结束日期</th><th class="pw-phase-col-price">每日价格 $</th><th class="pw-phase-col-status">记录</th><th class="pw-phase-col-detail">操作</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="pw-empty">当前筛选内没有每日价格记录。</div>'}</div><p id="pw-phase-record-error" class="pw-warn" role="alert"></p></div>`;
   $('pw-pager').hidden=true;if($('pw-batch-toolbar'))$('pw-batch-toolbar').hidden=true;
 }
 
@@ -3546,7 +3546,7 @@ phaseRenderRecordView=function(){
     return `<tr class="pw-phase-record-row" data-phase-record="${group.id}" data-stage-kind="${value.rule}" data-activity="${activityKey(group.rows[0])}"><td><select data-phase-field="rule" aria-label="活动" ${editable?'':'disabled'}>${options}</select><small class="pw-phase-inline-error" role="status"></small></td>${['start','end'].map(key=>`<td><span class="pw-phase-date"><input type="date" data-phase-field="${key}" aria-label="${key==='start'?'开始日期':'结束日期'}" value="${value[key]}" ${editable?'':'disabled'}><small>${phaseWeekday(value[key])}</small></span></td>`).join('')}<td><input type="number" min="0.01" step="0.01" data-phase-field="price" aria-label="每日价格" value="${escapeHtml(value.price)}" ${editable?'':'disabled'}></td><td><select data-phase-field="status" aria-label="记录状态" ${editable?'':'disabled'}>${option('actual','实际',value.status)}${option('plan','计划',value.status)}${value.status==='pending'?option('pending','待确认',value.status):''}</select></td><td><button type="button" class="pw-quiet-button" data-phase-basis="${group.id}">价格详情 ↗</button></td></tr>`;
   }).join('');
   const display=phaseGroups.map(group=>{const value=phasePending.get(phaseKey(group))?.value;if(!value)return group;const rule=planningRule(value.rule,state.rules)||group.rule;return {...group,start:value.start,end:value.end,price:parseMoney(value.price),rule,label:rule?.name||group.label,type:rule?.activity||group.type};});
-  $('pw-records').innerHTML=`<div class="pw-phase-record-view"><div class="pw-phase-record-caption"><strong>${dateText(range.start)} — ${dateText(range.end)}</strong><span>${phaseGroups.length} 个安排 · 与表格、日历共用每日记录</span></div>${phaseTimeline(display,range.start,range.end,'record')}<div class="pw-phase-record-list">${rows?`<table class="pw-phase-record-table"><thead><tr><th>活动</th><th>开始日期</th><th>结束日期</th><th>每日价格 $</th><th>记录</th><th>详情</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="pw-empty">当前筛选内没有每日价格记录。</div>'}</div>${editable?'<div class="pw-phase-batch-bar"><span id="pw-phase-pending-status" role="status"></span><button type="button" class="pw-quiet-button" id="pw-phase-discard" data-phase-batch="discard" hidden>撤销修改</button><button type="button" class="pw-button pw-primary" id="pw-phase-save-all" data-phase-batch="save" disabled>保存排期修改</button></div>':''}<p id="pw-phase-record-error" class="pw-warn" role="alert"></p></div>`;
+  $('pw-records').innerHTML=`<div class="pw-phase-record-view"><div class="pw-phase-record-caption"><strong>${dateText(range.start)} — ${dateText(range.end)}</strong><span>${phaseGroups.length} 个安排 · 与表格、日历共用每日记录</span></div>${phaseTimeline(display,range.start,range.end,'record')}<div class="pw-phase-record-list">${rows?`<table class="pw-phase-record-table"><thead><tr><th class="pw-phase-col-activity">活动</th><th class="pw-phase-col-date">开始日期</th><th class="pw-phase-col-date">结束日期</th><th class="pw-phase-col-price">每日价格 $</th><th class="pw-phase-col-status">记录</th><th class="pw-phase-col-detail">详情</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="pw-empty">当前筛选内没有每日价格记录。</div>'}</div>${editable?'<div class="pw-phase-batch-bar"><span id="pw-phase-pending-status" role="status"></span><button type="button" class="pw-quiet-button" id="pw-phase-discard" data-phase-batch="discard" hidden>撤销修改</button><button type="button" class="pw-button pw-primary" id="pw-phase-save-all" data-phase-batch="save" disabled>保存排期修改</button></div>':''}<p id="pw-phase-record-error" class="pw-warn" role="alert"></p></div>`;
   $('pw-pager').hidden=true;if($('pw-batch-toolbar'))$('pw-batch-toolbar').hidden=true;phaseRefreshPending();
 };
 function phaseCaptureDraft(input){
@@ -7590,11 +7590,6 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace .pw-phase-record-list{max-width:100%;overflow-x:auto;border:1px solid var(--pw-line);border-radius:8px}
 #ad600s-price-workspace .pw-phase-record-table{border-collapse:collapse;width:100%;min-width:890px;table-layout:fixed;font-size:.83rem}
 #ad600s-price-workspace .pw-phase-record-table th{padding:10px 9px;text-align:left;background:#eef1fa;color:var(--pw-ink);font-size:.8rem;font-weight:700;border-bottom:1px solid var(--pw-line)}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(1){width:20%}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(2),#ad600s-price-workspace .pw-phase-record-table th:nth-child(3){width:21%}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(4){width:12%}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(5){width:9%}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(6){width:17%}
 #ad600s-price-workspace .pw-phase-record-row td{padding:7px 8px;background:var(--activity-tint,var(--pw-surface));border-bottom:1px solid var(--pw-line);vertical-align:middle}
 #ad600s-price-workspace .pw-phase-record-row td:first-child{border-left:3px solid var(--activity-ink,var(--pw-muted))}
 #ad600s-price-workspace .pw-phase-record-row:last-child td{border-bottom:0}
@@ -7644,8 +7639,6 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace .pw-plan-block.has-reference-risk{box-shadow:inset 0 0 0 1px #dda33e}
 #ad600s-price-workspace .pw-phase-record-table .pw-phase-date{width:max-content;max-width:100%;gap:4px}
 #ad600s-price-workspace .pw-phase-record-table .pw-phase-date>input{flex:0 1 139px;width:139px;max-width:139px;padding-right:1px}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(2),#ad600s-price-workspace .pw-phase-record-table th:nth-child(3){width:20%}
-#ad600s-price-workspace .pw-phase-record-table th:nth-child(6){width:13%}
 #ad600s-price-workspace .pw-phase-record-row.has-pending td:first-child{border-left-width:5px}
 #ad600s-price-workspace .pw-phase-record-row.has-overlap td{background:#ffe0e4!important;border-bottom-color:#e99eaa}
 #ad600s-price-workspace .pw-phase-record-row.has-overlap td:first-child{border-left-color:#d72f49}
@@ -7946,4 +7939,29 @@ if(globalThis.ResizeObserver){let last=0;new ResizeObserver(entries=>{const widt
 #ad600s-price-workspace #pw-overview .pw-activity-panel,#ad600s-price-workspace #pw-overview>.pw-overview-alerts{contain:layout paint}
 @media(max-width:1049px){#ad600s-price-workspace #pw-overview{grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "alerts" "activity"}#ad600s-price-workspace #pw-overview>.pw-activity-panel{height:auto;max-height:none}#ad600s-price-workspace #pw-overview .pw-activity-overview{max-height:340px}}
 @media(max-width:700px){#ad600s-price-workspace #pw-overview>.pw-overview-alerts{max-height:260px}#ad600s-price-workspace #pw-overview .pw-overview-empty-note{font-size:10px}}</style>
-</body></html>
+<style id="pw-phase-table-layout-fix">
+/* Semantic column widths include management store and submission controls. */
+#ad600s-price-workspace .pw-phase-record-list{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#ad600s-price-workspace .pw-phase-record-table{width:100%;min-width:1120px;table-layout:fixed}
+#ad600s-price-workspace .pw-phase-record-table th{width:auto;padding:7px 8px;white-space:nowrap}
+#ad600s-price-workspace .pw-phase-record-table th.pw-phase-col-activity{width:17%}
+#ad600s-price-workspace .pw-phase-record-table th[data-stores-column]{width:13%}
+#ad600s-price-workspace .pw-phase-record-table th.pw-phase-col-date{width:15%}
+#ad600s-price-workspace .pw-phase-record-table th.pw-phase-col-price{width:9%}
+#ad600s-price-workspace .pw-phase-record-table th.pw-phase-col-status{width:7%}
+#ad600s-price-workspace .pw-phase-record-table th.pw-phase-col-detail{width:10%}
+#ad600s-price-workspace .pw-phase-record-table th.pw-submission-cell{width:14%}
+#ad600s-price-workspace .pw-phase-record-row td{padding:5px 8px;line-height:1.25}
+#ad600s-price-workspace .pw-phase-record-row input,
+#ad600s-price-workspace .pw-phase-record-row select{height:30px;font-size:.78rem;padding:3px 5px}
+#ad600s-price-workspace .pw-phase-record-table .pw-phase-date{width:100%;max-width:none;gap:3px}
+#ad600s-price-workspace .pw-phase-record-table .pw-phase-date>input{flex:1 1 auto;width:auto;max-width:none;min-width:0;padding-right:0;font-size:.76rem}
+#ad600s-price-workspace .pw-phase-record-table .pw-phase-date>small{font-size:.68rem}
+#ad600s-price-workspace .pw-phase-record-table [data-phase-basis]{display:inline-flex;align-items:center;white-space:nowrap;word-break:normal;line-height:1.4;font-size:.75rem;padding:4px 0}
+#ad600s-price-workspace .pw-phase-record-table .pw-submission-cell{min-width:0;white-space:nowrap;font-size:.72rem;line-height:1.3}
+#ad600s-price-workspace .pw-phase-record-table .pw-submission-cell button{white-space:nowrap;line-height:1.3;font-size:.72rem;padding:1px 0;margin-top:2px}
+#ad600s-price-workspace .pw-phase-record-table .pw-stores-cell{width:auto;min-width:0}
+#ad600s-price-workspace .pw-phase-record-table .pw-stores-inline{gap:3px}
+#ad600s-price-workspace .pw-phase-record-table .pw-stores-inline input{width:100%;min-width:0}
+#ad600s-price-workspace .pw-phase-record-table .pw-stores-inline button{white-space:nowrap;font-size:.7rem}
+</style></body></html>
