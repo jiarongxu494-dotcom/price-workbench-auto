@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from shared_monitor import expected_store, store_matches, map_issues
 
 BJ = timezone(timedelta(hours=8))
-GROUP = '许嘉荣robot'
+GROUP = '当前钉钉机器人'
 
 
 def utcnow():
