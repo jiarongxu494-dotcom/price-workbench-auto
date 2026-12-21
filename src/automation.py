@@ -367,6 +367,16 @@ class Automation:
             raise ValueError("抓取任务不存在或已删除。")
         return result
 
+    def task_for_target(self, target):
+        """Resolve a task by the selected store/ASIN/site identity."""
+        asin = str(target.get('asin') or '').strip().upper()
+        site = str(target.get('site') or 'US').strip().upper()
+        store = norm_store(target.get('store'))
+        return next((t for t in self.list_json('auto_tasks')
+                     if not t.get('deleted') and str(t.get('asin') or '').upper() == asin
+                     and str(t.get('site') or 'US').upper() == site
+                     and norm_store(t.get('store')) == store), None)
+
     def validate_target(self, data):
         asin = str(data.get("asin", "")).strip().upper()
         site = str(data.get("site", "US")).upper()
@@ -1071,14 +1081,25 @@ class Automation:
             return self.reference_evidence(data)
         if route in ('sales-sync','sales-enable','sales-login'):
             if route == 'sales-login':
-                target = self.task(data['id']) if data.get('id') else self.validate_target(data)
+                requested = self.validate_target(data) if data.get('asin') else None
+                target = self.task_for_target(requested) if requested else None
+                target = target or (self.task(data['id']) if data.get('id') and not requested else requested)
+                if not target:
+                    raise ValueError('请选择店铺和 ASIN。')
                 return self.start('sales-login', target)
-            task=self.task(data.get('id')) if data.get('id') else None
+            requested = self.validate_target(data) if data.get('asin') else None
+            task = self.task_for_target(requested) if requested else None
+            # A legacy id is accepted only when it belongs to the selected store/ASIN.
+            if task is None and data.get('id') and requested is None:
+                task = self.task(data['id'])
             if route=='sales-enable':
                 if task is None: raise ValueError('请选择采集任务。')
                 task.update(salesEnabled=bool(data.get('enabled')),updatedAt=stamp());self.put('auto_tasks',task['id'],task);return self.status()
             kind='sales-import' if data.get('initial') else 'sales-daily'
-            target = task or self.validate_target(data)
+            target = task or requested or self.validate_target(data)
+            if requested and task is None and data.get('initial'):
+                task = self.save_task({**requested, 'enabled': True, 'salesEnabled': True})
+                target = task
             # A manual import/login does not resume a paused scheduled task.
             return self.start(kind, target, task['id'] if task and task['enabled'] else None)
         if route in ("task-pause", "task-delete"):

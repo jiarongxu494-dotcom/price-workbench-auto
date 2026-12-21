@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
-from shared_monitor import expected_store, store_matches, map_issues
+from shared_monitor import expected_store, store_matches, map_issues, norm_store
 
 BJ = timezone(timedelta(hours=8))
 GROUP = '当前钉钉机器人'
@@ -313,7 +313,7 @@ class PriceWatch:
         monitors = self.monitors()
         tasks = [t for t in self.auto.list_json('auto_tasks') if not t.get('deleted')]
         with self.db.connect() as c:
-            events = [json.loads(r[0]) for r in c.execute('SELECT payload FROM watch_events ORDER BY rowid DESC LIMIT 20')]
+            events = [json.loads(r[0]) for r in c.execute('SELECT payload FROM watch_events ORDER BY rowid DESC')]
             health = [json.loads(r[0]) for r in c.execute("SELECT payload FROM watch_state WHERE id LIKE 'health:%'")]
         task_items = []
         for t in tasks:
@@ -330,14 +330,19 @@ class PriceWatch:
         if not self.get('settings', {}).get('enabled'):
             return
         asin, site = observation['asin'], observation.get('site', 'US')
-        task = next((t for t in self.auto.list_json('auto_tasks') if not t.get('deleted') and t['asin'] == asin and t['site'] == site), {'asin': asin, 'site': site})
+        selected_store = observation.get('managementStore') or observation.get('store') or ''
+        task = next((t for t in self.auto.list_json('auto_tasks')
+                     if not t.get('deleted') and t['asin'] == asin and t['site'] == site
+                     and (not selected_store or norm_store(t.get('store')) == norm_store(selected_store))),
+                    {'asin': asin, 'site': site, 'store': selected_store})
         state = (self.db.load().get('project') or {}).get('state', {})
         reference = state.get('productSettings', {}).get(asin, {}).get('listPrice')
         if reference is None and state.get('activeAsin') == asin:
             reference = state.get('listPrice')
         day = str(observation.get('businessDate') or observation.get('date') or self.local_day(task))
         context = self.auto.current_price_context(task)
-        store = observation.get('managementStore') or context.get('store') or expected_store(state, observation, day)
+        store = selected_store or context.get('store') or expected_store(state, observation, day)
+        observation.setdefault('store', store)
         kind = 'capture' if failure else 'price'
         issues = [{'code': 'capture-failed', 'text': str(failure)[:300]}] if failure else inspect(observation, reference, store, self.expectation(task), state)
         if not failure:
@@ -368,7 +373,8 @@ class PriceWatch:
         return None
 
     def transition(self, asin, site, kind, issues, row):
-        key = 'health:' + site + ':' + asin + ':' + kind
+        store = str(row.get('managementStore') or row.get('store') or '').strip()
+        key = 'health:' + site + ':' + asin + ':' + norm_store(store) + ':' + kind
         prior = self.get(key, {})
         checked = row.get('sourceTime') or utcnow().isoformat()
         capture_key = str(row.get('captureId') or row.get('snapshotJobId') or (checked + ':' + str(row.get('source') or '')))
@@ -380,10 +386,10 @@ class PriceWatch:
         event_id = hashlib.sha256((key + ':' + capture_key).encode()).hexdigest()
         # Each capture is reportable, even after acknowledgement; callbacks and
         # retries for the same capture are idempotent.
-        event = {'id': event_id, 'captureKey':capture_key, 'asin': asin, 'site': site, 'kind': kind, 'issues': issues,
+        event = {'id': event_id, 'captureKey':capture_key, 'asin': asin, 'site': site, 'store': store, 'kind': kind, 'issues': issues,
                  'recovery':False, 'observation':{k:row.get(k) for k in ('sourceTime','businessDate','date','offerPrice','price','type','store')},
                  'createdAt':utcnow().isoformat(), 'status':'pending', 'attempts':0, 'nextTry':0} if issues else None
-        current = {'asin':asin, 'site':site, 'kind':kind, 'issues':issues, 'fingerprint':fingerprint,
+        current = {'asin':asin, 'site':site, 'store':store, 'kind':kind, 'issues':issues, 'fingerprint':fingerprint,
                    'checkedAt':checked, 'captureKey':capture_key, 'businessDate':row.get('businessDate') or row.get('date'),
                    'lastEventId':event_id if event else prior.get('lastEventId')}
         with self.db.lock, self.db.connect() as c:
@@ -394,7 +400,7 @@ class PriceWatch:
             # Older failed events also stop retrying after a newer check.
             for identity, payload in c.execute('SELECT id,payload FROM watch_events').fetchall():
                 old=json.loads(payload)
-                if old['asin']==asin and old['site']==site and old['kind']==kind and old['status'] in ('pending','failed'):
+                if old['asin']==asin and old['site']==site and norm_store(old.get('store') or old.get('observation',{}).get('store'))==norm_store(store) and old['kind']==kind and old['status'] in ('pending','failed'):
                     old['status']='superseded'
                     c.execute('UPDATE watch_events SET payload=? WHERE id=?',(json.dumps(old,ensure_ascii=False),identity))
             if event:
