@@ -57,7 +57,8 @@ export function historyRows(units,revenue,config,selection){
   if(units.filter.queryType!=='volume'||revenue.filter.queryType!=='amount')throw Error('须读取销量和销售额，订单量不能作为销量。');
   if(units.filter.startDate!==revenue.filter.startDate||units.filter.endDate!==revenue.filter.endDate)throw Error('销量与销售额日期不一致。');
   const u=matching(units),s=matching(revenue),dates=Object.keys(u.trend_data.main).sort();
-  if(dates.length!==90||dates.some((d,i)=>d!==utcDay(units.filter.startDate,i))||dates.at(-1)!==units.filter.endDate)throw Error('领星未返回完整90天日数据，原有数据已保留。');
+  const expectedDays=config.requestedDate?1:90;
+  if(dates.length!==expectedDays||dates.some((d,i)=>d!==utcDay(units.filter.startDate,i))||dates.at(-1)!==units.filter.endDate)throw Error(config.requestedDate?'领星未返回所选日期的完整日数据，原有销量保留。':'领星未返回完整90天日数据，原有数据已保留。');
   return dates.map(date=>{if(!s.trend_data.main[date])throw Error('领星缺少 '+date+' 的销售额。');return {asin,site,store,storeId:sid,sourceStore:selection.sourceStore,date,units:u.trend_data.main[date].value,sales:s.trend_data.main[date].value,currency:CURRENCY[site],sourceTime,source:'领星销售统计',isPartial:date>=today(site)};});
 }
 async function collectHistory(page,config,selection){
@@ -67,7 +68,7 @@ async function collectHistory(page,config,selection){
   const search=page.locator('.ak-flex-1.search-input > input:not([readonly]):visible');await search.waitFor({state:'visible'});
   page.__salesQueryAt=Date.now();
   await responseFor(page,REPORT,f=>f.searchValue===config.asin,async()=>{await search.fill(config.asin);await search.press('Enter');});
-  const end=today(config.site),start=utcDay(end,-89);await setReportDates(page,start,end);
+  const end=config.requestedDate||today(config.site),start=config.requestedDate||utcDay(end,-89);await setReportDates(page,start,end);
   report('读取近90天销售额',45);
   const amount=await responseFor(page,REPORT,f=>f.queryType==='amount'&&f.startDate===start&&f.endDate===end&&f.searchValue===config.asin,()=>page.getByText('销售额',{exact:true}).filter({visible:true}).first().click());
   report('读取近90天销量（件数）',65);
@@ -189,7 +190,7 @@ async function main(){
     for(let i=0;!metadata&&i<60;i++)await active.waitForTimeout(250);
     if(!metadata)throw Error('无法确认领星店铺权限，本次未写入销量。');
     const selection=selectStore(metadata,config);
-    const rows=config.kind==='sales-import'?await collectHistory(active,config,selection):await collectDaily(active,config,selection);
+    const rows=config.kind==='sales-import'||config.requestedDate?await collectHistory(active,config,selection):await collectDaily(active,config,selection);
     await active.screenshot({path:join(dirname(config.output),'lingxing-sales.png'),fullPage:false});
     await writeFile(config.output,JSON.stringify({ok:true,rows,selection:{storeId:selection.storeId,sourceStore:selection.sourceStore},businessDate:today(config.site)}),'utf8');report('销量与销售额已读取，准备保存',95);
   }catch(error){

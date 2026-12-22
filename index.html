@@ -350,6 +350,13 @@
 #ad600s-price-workspace .pw-side-data-actions button:disabled{opacity:.5;cursor:wait}
 #ad600s-price-workspace .pw-local-filebar [data-management="downloads"]{display:none!important}
 @media(max-width:700px){#ad600s-price-workspace .pw-side-data-actions{grid-template-columns:1fr 1fr;border-bottom-color:var(--pw-line)}#ad600s-price-workspace .pw-side-data-actions button{color:var(--pw-blue);border-color:var(--pw-line);background:var(--pw-bg);font-size:.75rem}}
+
+#ad600s-price-workspace .pw-repair-actions{white-space:nowrap;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#ad600s-price-workspace .pw-repair-actions .pw-warn{font-weight:700}
+#ad600s-price-workspace #pw-chart{position:relative;contain:layout paint}
+#ad600s-price-workspace #pw-chart-tooltip{z-index:10;pointer-events:none}
+#ad600s-price-workspace tr.pw-store-inherited>td{background:light-dark(#f1f2f4,#272b31)!important;color:light-dark(#7a828c,#a3aab5)!important}
+#ad600s-price-workspace tr.pw-store-inherited .pw-repair-actions button,#ad600s-price-workspace tr.pw-store-inherited .pw-chart-record-link{color:var(--pw-blue)!important}
 </style></head><body><div id="pw-boot" role="status">正在连接电脑数据库…</div><div id="ad600s-price-workspace" aria-label="电脑数据库价格工作台" hidden>
   <header class="pw-header">
     <div class="pw-brand"><span class="pw-brand-mark">T</span><div><strong>TOPDON</strong><span>价格工作台 · 自动版</span></div><span class="pw-demo-tag">自动版</span></div>
@@ -1842,11 +1849,12 @@ function hidePriceChartTooltip(){
   chart.querySelectorAll('[data-chart-guide]').forEach(el=>el.setAttribute('visibility','hidden'));priceChartActive=null;
 }
 function nearestPriceChartPoint(chart,event){
-  const svg=chart.querySelector('svg');if(!svg||!priceChartGeometry)return null;
+  const svg=chart.querySelector('svg');if(!svg||!priceChartGeometry||!priceChartPoints.length)return null;
   const rect=svg.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*priceChartGeometry.width,y=(event.clientY-rect.top)/rect.height*priceChartGeometry.height;
+  // Points are ordered by series/date; using the date X coordinate first avoids a full scan on every pointer move.
   let nearest=null,distance=Infinity;
-  for(const point of priceChartPoints){const d=(point.x-x)**2+(point.y-y)**2;if(d<distance){distance=d;nearest=point;}}
-  return distance<38**2?nearest:null;
+  for(const point of priceChartPoints){const dx=point.x-x;if(Math.abs(dx)>90&&nearest)continue;const d=dx*dx+(point.y-y)**2;if(d<distance){distance=d;nearest=point;}}
+  return distance<52**2?nearest:null;
 }
 function showPriceChartTooltip(point){
   const chart=$('pw-chart'),tooltip=chart.querySelector('#pw-chart-tooltip'),svg=chart.querySelector('svg');
@@ -1868,23 +1876,14 @@ function showPriceChartTooltip(point){
   halo.setAttribute('cx',point.x);halo.setAttribute('cy',point.y);halo.setAttribute('visibility','visible');
 }
 function bindPriceChart(chart){
-  if(chart.dataset.bound)return;chart.dataset.bound='true';
-  chart.addEventListener('pointermove',event=>{
-    if(event.pointerType==='touch'||event.target.closest('#pw-chart-tooltip'))return;
-    const nearest=nearestPriceChartPoint(chart,event);if(nearest)showPriceChartTooltip(nearest);else hidePriceChartTooltip();
-  });
-  chart.addEventListener('pointerleave',()=>{if(!chart.contains(document.activeElement))hidePriceChartTooltip();});
-  chart.addEventListener('focusin',event=>{const id=event.target.closest('[data-chart-id]')?.dataset.chartId,point=priceChartPoints.find(p=>p.row.id===id);if(point)showPriceChartTooltip(point);});
+  if(chart.dataset.bound)return;chart.dataset.bound='true';let raf=0,lastEvent=null,lastPointId=null;
+  const move=()=>{raf=0;if(!lastEvent)return;const event=lastEvent;lastEvent=null;if(event.pointerType==='touch'||event.target.closest('#pw-chart-tooltip'))return;const nearest=nearestPriceChartPoint(chart,event),id=nearest?.row?.id||'';if(id===lastPointId)return;lastPointId=id;if(nearest)showPriceChartTooltip(nearest);else hidePriceChartTooltip();};
+  chart.addEventListener('pointermove',event=>{lastEvent=event;if(!raf)raf=requestAnimationFrame(move);});
+  chart.addEventListener('pointerleave',()=>{lastEvent=null;lastPointId=null;if(raf)cancelAnimationFrame(raf);if(!chart.contains(document.activeElement))hidePriceChartTooltip();});
+  chart.addEventListener('focusin',event=>{const id=event.target.closest('[data-chart-id]')?.dataset.chartId,point=priceChartPoints.find(p=>p.row.id===id);if(point){lastPointId=id;showPriceChartTooltip(point);}});
   chart.addEventListener('focusout',event=>{if(!chart.contains(event.relatedTarget))hidePriceChartTooltip();});
-  chart.addEventListener('click',event=>{
-    if(event.target.closest('#pw-chart-tooltip'))return;
-    const point=nearestPriceChartPoint(chart,event);
-    if(point){event.stopPropagation();showPriceChartTooltip(point);}
-  });
-  chart.addEventListener('keydown',event=>{
-    if(event.key==='Escape'){hidePriceChartTooltip();return;}
-    if(event.key==='Enter'||event.key===' '){const point=priceChartPoints.find(p=>p.row.id===event.target.dataset.chartId);if(point){event.preventDefault();showPriceChartTooltip(point);}}
-  });
+  chart.addEventListener('click',event=>{if(event.target.closest('#pw-chart-tooltip'))return;const point=nearestPriceChartPoint(chart,event);if(point){event.stopPropagation();showPriceChartTooltip(point);}});
+  chart.addEventListener('keydown',event=>{if(event.key==='Escape'){hidePriceChartTooltip();return;}if(event.key==='Enter'||event.key===' '){const point=priceChartPoints.find(p=>p.row.id===event.target.dataset.chartId);if(point){event.preventDefault();showPriceChartTooltip(point);}}});
 }
 function renderChart(){
   if(state.page!=='schedule')return;
@@ -4533,10 +4532,11 @@ async function openAutoDialog(){
   autoTargetNote();
   autoTaskList();autoJobs();clearInterval(autoPollTimer);autoPollTimer=setInterval(()=>{if(!$('pw-auto-dialog')?.open){clearInterval(autoPollTimer);return;}autoRefreshStatus().catch(autoError);},2500);
 }
-function autoTarget(asin=$('pw-auto-asin')?.value){
+function autoTarget(asin=$('pw-auto-asin')?.value,storeOverride=''){
   if(!asin||!state.products?.[asin])throw Error('请先在 ASIN 管理中新增产品。');
   const site=state.products[asin].site||'US';if(site!=='US')throw Error('此站点暂未适配自动抓取，请手动导入。');
-  return {asin,site,postalCode:'10001'};
+  const selected=String(storeOverride||((typeof storesSelected==='function'&&storesSelected()!=='*')?storesSelected():'')||compactStore||state.products[asin].store||'').trim();
+  return {asin,site,postalCode:'10001',store:selected};
 }
 function autoTargetNote(){const el=$('pw-auto-target-note');if(el)el.textContent='美国 US · 配送至纽约 10001（自动设置）';}
 async function autoSaveSettings(){
@@ -5132,7 +5132,8 @@ function dailySaleText(s){return s?`${s.units??'—'}${s.isPartial?'（累计）
 function dailyPriceStatus(d){return d.price?statusLabels[recordStatus(d.price)]:d.future?'未安排':'缺失';}
 function dailyPageBar(page,pages,attribute){return `<div class="pw-daily-pagination"><button class="pw-button" ${attribute}="-1" ${page===0?'disabled':''}>上一页</button><span>${page+1} / ${pages}</span><button class="pw-button" ${attribute}="1" ${page>=pages-1?'disabled':''}>下一页</button></div>`;}
 function dailyRowsHtml(list,{detail=false}={}){
- return `<div class="pw-table-wrap pw-sales-table"><table><thead><tr><th>业务日期</th><th>活动类型</th><th>挂价</th><th>成交 / 券后价</th><th>销量</th><th>销售额</th><th>ASP</th>${detail?'<th>更新</th>':''}<th></th></tr></thead><tbody>${list.map(d=>{const p=d.price,s=d.sale;return `<tr data-daily-date="${d.date}" class="${dailyIssueReasons(d).length?'pw-daily-missing pw-daily-issue':''}"><td>${d.date}${s?.isPartial?`<small>${d.date===salesToday()?'当日累计':'上次同步时累计'}</small>`:''}</td><td>${p?escapeHtml(activityLabel(p)):`<span class="${d.future?'':'pw-warn'}">${d.future?'未安排':'价格缺失'}</span>`}${p&&recordStatus(p)==='plan'?'<small>计划</small>':''}</td><td>${p?salesMoney(parseMoney(p.list)):'—'}</td><td><b>${p?salesMoney(parseMoney(p.price)):'—'}</b></td><td>${s?s.units??'—':'待同步'}</td><td>${salesMoney(s?.sales)}</td><td><b>${salesMoney(s?.units>0&&s?.sales!==null?s.sales/s.units:null)}</b></td>${detail?`<td>${s?escapeHtml(autoTime(s.sourceTime)):'—'}</td>`:''}<td>${p?`<button class="pw-quiet-button" data-sales-record="${p.id}">查看</button>`:LOCAL_FROZEN?'':`<button class="pw-quiet-button" data-daily-add="${d.date}">补录</button>`}</td></tr>`;}).join('')||'<tr><td colspan="9">该区间没有日期</td></tr>'}</tbody></table></div>`;
+ const asin=state.activeAsin,site=salesSite(),store=salesStore();
+ return `<div class="pw-table-wrap pw-sales-table"><table><thead><tr><th>业务日期</th><th>活动类型</th><th>挂价</th><th>成交 / 券后价</th><th>销量</th><th>销售额</th><th>ASP</th>${detail?'<th>更新</th>':''}<th>补录</th></tr></thead><tbody>${list.map(d=>{const p=d.price,s=d.sale,priceMissing=!!d.missingPrice,salesMissing=!!d.missingSales;return `<tr data-daily-date="${d.date}" class="${dailyIssueReasons(d).length?'pw-daily-missing pw-daily-issue':''}"><td>${d.date}${s?.isPartial?`<small>${d.date===salesToday()?'当日累计':'上次同步时累计'}</small>`:''}</td><td>${p?escapeHtml(activityLabel(p)):`<span class="${d.future?'':'pw-warn'}">${d.future?'未安排':'价格缺失'}</span>`}${p&&recordStatus(p)==='plan'?'<small>计划</small>':''}</td><td>${p?salesMoney(parseMoney(p.list)):'—'}</td><td><b>${p?salesMoney(parseMoney(p.price)):'—'}</b></td><td>${s?s.units??'—':`<span class="pw-warn">待同步</span>`}</td><td>${salesMoney(s?.sales)}</td><td><b>${salesMoney(s?.units>0&&s?.sales!==null?s.sales/s.units:null)}</b></td>${detail?`<td>${s?escapeHtml(autoTime(s.sourceTime)):'—'}</td>`:''}<td class="pw-repair-actions">${priceMissing&&!LOCAL_FROZEN?`<button class="pw-quiet-button" data-daily-erp="${d.date}" data-repair-store="${escapeHtml(store)}">价格补录</button>`:''}${salesMissing&&!LOCAL_FROZEN?`<button class="pw-quiet-button" data-daily-sales="${d.date}" data-repair-asin="${escapeHtml(asin)}" data-repair-site="${escapeHtml(site)}" data-repair-store="${escapeHtml(store)}">补销量</button>`:''}${p?`<button class="pw-quiet-button" data-sales-record="${p.id}">查看</button>`:''}${!priceMissing&&!salesMissing&&!p?'<span>—</span>':''}</td></tr>`;}).join('')||'<tr><td colspan="9">该区间没有日期</td></tr>'}</tbody></table></div>`;
 }
 renderSalesOverview=function(){
  const el=$('pw-overview');if(!el)return;const mergedPage=state.page==='schedule'||state.page==='overview';el.hidden=!mergedPage;if(el.hidden)return;
@@ -5167,12 +5168,12 @@ operatingAlerts=function(){
 };
 function dailyScheduleSeries(){let days=dailySeries();if(dailyMissingOnly)return days.filter(d=>d.missingPrice);return days.filter(d=>(state.activityFilter==='all'||d.price&&activityLabel(d.price)===state.activityFilter)&&(state.status==='all'||!d.price||recordStatus(d.price)===state.status));}
 function dailyScheduleTable(){
- const rows=dailyScheduleSeries(),size=Math.max(1,rows.length),pages=Math.max(1,Math.ceil(rows.length/size));state.pageIndex=Math.max(0,Math.min(state.pageIndex,pages-1));const visible=rows.slice(state.pageIndex*size,(state.pageIndex+1)*size),disabled=maintenance&&!LOCAL_FROZEN?'':'disabled';
- $('pw-filter-count').textContent=rows.length+'天';$('pw-activity-legend').innerHTML=`<span>${escapeHtml(salesStore())} · ${state.activeAsin}</span>`;
- $('pw-records').innerHTML=`<table class="pw-record-table pw-daily-record-table"><thead><tr><th><input type="checkbox" id="pw-batch-page" aria-label="选择当前页" ${disabled}></th><th>日期</th><th>实际 / 计划</th><th>成交 / 券后价</th><th>挂价</th><th>活动类型</th><th>销量</th><th>销售额</th><th>ASP</th><th></th></tr></thead><tbody>${visible.map(d=>{const r=d.price,s=d.sale;return `<tr ${r?`data-record="${r.id}" data-activity="${activityKey(r)}"`:''} data-daily-date="${d.date}" class="${dailyIssueReasons(d).length?'pw-daily-missing pw-daily-issue':''}"><td>${r?`<input type="checkbox" data-batch-record="${r.id}" ${batchSelection.has(r.id)?'checked':''} ${disabled}>`:''}</td><td><time>${d.date}</time></td><td>${r?`<select class="pw-status-select ${recordStatus(r)}" data-status-id="${r.id}" ${disabled}>${recordStatusOptions(r)}</select>${dailyIssueReasons(d).map(reason=>`<small class="pw-daily-issue-text">${escapeHtml(reason)}</small>`).join('')}`:`<span class="${d.future?'':'pw-warn'}">${d.future?'未安排':'实际价格缺失'}</span>`}</td><td>${r?`<input class="pw-cell-input" type="number" min="0.01" step="0.01" data-record-id="${r.id}" data-record-field="price" value="${escapeHtml(r.price??'')}" aria-label="${d.date} 成交价" ${disabled}>`:'—'}</td><td>${r?`<input class="pw-cell-input" type="number" min="0.01" step="0.01" data-record-id="${r.id}" data-record-field="list" value="${escapeHtml(r.list??'')}" aria-label="${d.date} 挂价" ${disabled}>`:'—'}</td><td>${r?`<select data-batch-type="${r.id}" aria-label="${d.date} 活动类型" ${disabled}>${[...new Set([r.type,...PROMO_TYPES])].filter(Boolean).map(t=>option(t,t,r.type)).join('')}</select>`:'—'}</td><td><b>${s?s.units??'—':'待同步'}</b></td><td>${salesMoney(s?.sales)}</td><td><b>${salesMoney(s?.units>0&&s?.sales!==null?s.sales/s.units:null)}</b></td><td>${r?`<button class="pw-quiet-button" data-edit="${r.id}">${maintenance?'编辑':'查看'}</button>`:LOCAL_FROZEN?'':`<button class="pw-quiet-button" data-daily-add="${d.date}">补录</button>`}</td></tr>`;}).join('')||'<tr><td colspan="10">所选日期无异常记录</td></tr>'}</tbody></table>`;
+ const rows=dailyScheduleSeries(),size=Math.max(1,rows.length),pages=Math.max(1,Math.ceil(rows.length/size));state.pageIndex=Math.max(0,Math.min(state.pageIndex,pages-1));const visible=rows.slice(state.pageIndex*size,(state.pageIndex+1)*size),disabled=maintenance&&!LOCAL_FROZEN?'':'disabled',asin=state.activeAsin,site=salesSite(),store=salesStore();
+ $('pw-filter-count').textContent=rows.length+'天';$('pw-activity-legend').innerHTML=`<span>${escapeHtml(store)} · ${asin}</span>`;
+ $('pw-records').innerHTML=`<table class="pw-record-table pw-daily-record-table"><thead><tr><th><input type="checkbox" id="pw-batch-page" aria-label="选择当前页" ${disabled}></th><th>日期</th><th>实际 / 计划</th><th>成交 / 券后价</th><th>挂价</th><th>活动类型</th><th>销量</th><th>销售额</th><th>ASP</th><th>补录 / 查看</th></tr></thead><tbody>${visible.map(d=>{const r=d.price,s=d.sale,priceMissing=!!d.missingPrice,salesMissing=!!d.missingSales;return `<tr ${r?`data-record="${r.id}" data-activity="${activityKey(r)}"`:''} data-daily-date="${d.date}" class="${dailyIssueReasons(d).length?'pw-daily-missing pw-daily-issue':''}"><td>${r?`<input type="checkbox" data-batch-record="${r.id}" ${batchSelection.has(r.id)?'checked':''} ${disabled}>`:''}</td><td><time>${d.date}</time></td><td>${r?`<select class="pw-status-select ${recordStatus(r)}" data-status-id="${r.id}" ${disabled}>${recordStatusOptions(r)}</select>${dailyIssueReasons(d).map(reason=>`<small class="pw-daily-issue-text">${escapeHtml(reason)}</small>`).join('')}`:`<span class="${d.future?'':'pw-warn'}">${d.future?'未安排':'实际价格缺失'}</span>`}</td><td>${r?`<input class="pw-cell-input" type="number" min="0.01" step="0.01" data-record-id="${r.id}" data-record-field="price" value="${escapeHtml(r.price??'')}" aria-label="${d.date} 成交价" ${disabled}>`:'—'}</td><td>${r?`<input class="pw-cell-input" type="number" min="0.01" step="0.01" data-record-id="${r.id}" data-record-field="list" value="${escapeHtml(r.list??'')}" aria-label="${d.date} 挂价" ${disabled}>`:'—'}</td><td>${r?`<select data-batch-type="${r.id}" aria-label="${d.date} 活动类型" ${disabled}>${[...new Set([r.type,...PROMO_TYPES])].filter(Boolean).map(t=>option(t,t,r.type)).join('')}</select>`:'—'}</td><td>${s?`<b>${s.units??'—'}</b>`:'<span class="pw-warn">待同步</span>'}</td><td>${salesMoney(s?.sales)}</td><td><b>${salesMoney(s?.units>0&&s?.sales!==null?s.sales/s.units:null)}</b></td><td class="pw-repair-actions">${priceMissing&&!LOCAL_FROZEN?`<button class="pw-quiet-button" data-daily-erp="${d.date}" data-repair-store="${escapeHtml(store)}">价格补录</button>`:''}${salesMissing&&!LOCAL_FROZEN?`<button class="pw-quiet-button" data-daily-sales="${d.date}" data-repair-asin="${escapeHtml(asin)}" data-repair-site="${escapeHtml(site)}" data-repair-store="${escapeHtml(store)}">补销量</button>`:''}${r?`<button class="pw-quiet-button" data-edit="${r.id}">${maintenance?'编辑':'查看'}</button>`:''}${!priceMissing&&!salesMissing&&!r?'<span>—</span>':''}</td></tr>`;}).join('')||'<tr><td colspan="10">所选日期无异常记录</td></tr></tbody></table>'}`;
  let bar=$('pw-batch-toolbar');if(!bar){$('pw-records').insertAdjacentHTML('beforebegin','<div id="pw-batch-toolbar" class="pw-batch-toolbar"></div>');bar=$('pw-batch-toolbar');}bar.hidden=!maintenance||dailyMissingOnly;
  bar.innerHTML=`<span>已选 ${batchSelection.size} 天</span>${xButton('选择筛选内全部','batch-select-all')}${xButton('取消选择','batch-clear')}${xButton('批量修改','batch-edit',true)}${batchUndo?xButton('撤销上次批量修改','batch-undo'):''}`;
- $('pw-pager').hidden=false;$('pw-pager').innerHTML=`<span>${escapeHtml(salesStore())} · ${state.activeAsin} · ${dailyMissingOnly?(dailyIssueScope==='missing'?'价格缺失日期':'异常日期'):'每日一行'}</span><span>共 ${rows.length} 天</span>`;
+ $('pw-pager').hidden=false;$('pw-pager').innerHTML=`<span>${escapeHtml(store)} · ${asin} · ${dailyMissingOnly?(dailyIssueScope==='missing'?'价格缺失日期':'异常日期'):'每日一行'}</span><span>共 ${rows.length} 天</span>`;
 }
 function dailyMissingSwitch(){let el=$('pw-daily-missing-switch');if(!el){$('pw-records').insertAdjacentHTML('beforebegin','<label id="pw-daily-missing-switch" class="pw-daily-filter"><input type="checkbox" id="pw-only-missing">仅显示异常日期</label>');el=$('pw-daily-missing-switch');}el.hidden=state.view==='activities';$('pw-only-missing').checked=dailyMissingOnly;}
 const dailyPreviousRecords=renderRecords;
@@ -5383,7 +5384,7 @@ const compactOldSalesDetails=openSalesDetails;openSalesDetails=function(...args)
 async function compactRepair(dates){
  if(!dates.length)throw Error('所选日期没有缺失价格。');if(dates.length>90)throw Error('请将补录区间缩小到90天以内。');
  if(!maintenance){localEditCheckpoint();maintenance=true;renderAll();localSync();}
- const asin=state.activeAsin,site=state.products?.[asin]?.site||'US',preferred=typeof storesSelected==='function'?storesSelected():'',links=typeof storeLinks==='function'?storeLinks(asin,site):[],selected=preferred&&preferred!=='*'&&links.some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(preferred))?preferred:String(state.products?.[asin]?.store||'');compactAsin=asin;compactStore=selected;const target=autoTarget(asin);await autoSaveBeforeRun();await openAutoDialog();if(!autoStatus.features?.includes('compact-daily-sync'))return;await autoRequest('import',{...target,dates});await autoRefreshStatus();
+ const asin=state.activeAsin,site=state.products?.[asin]?.site||'US',preferred=typeof storesSelected==='function'?storesSelected():'',links=typeof storeLinks==='function'?storeLinks(asin,site):[],selected=preferred&&preferred!=='*'&&links.some(l=>StoreMonitor.norm(l.store)===StoreMonitor.norm(preferred))?preferred:String(state.products?.[asin]?.store||'');compactAsin=asin;compactStore=selected;const target=autoTarget(asin,selected);await autoSaveBeforeRun();await openAutoDialog();if(!autoStatus.features?.includes('compact-daily-sync'))return;await autoRequest('import',{...target,dates});await autoRefreshStatus();
 }
 document.addEventListener('change',e=>{const el=e.target;
  if(el.id==='pw-auto-store'){e.stopImmediatePropagation();compactStore=el.value;compactAsin='';compactSelection();autoTaskList();}
@@ -5403,6 +5404,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-comp
  }catch(error){const box=$('pw-auto-error');if(box)box.textContent=compactMessage(error.message);else alertMessage(error.message);}finally{if(b.isConnected)b.disabled=false;compactInitialState();}
 },true);
 if(!LOCAL_FROZEN){const b=root.querySelector('[data-auto="open"]');if(b)b.textContent='导入 / 每日采集';}
+// A missing-sales row runs the currently selected store + ASIN; it never falls back to a legacy task.
+document.addEventListener('click',async event=>{
+ const b=event.target.closest('[data-daily-sales]');if(!b||!root.contains(b))return;
+ event.preventDefault();event.stopImmediatePropagation();b.disabled=true;
+ try{
+  await autoSaveBeforeRun();
+  const target={asin:b.dataset.repairAsin,site:b.dataset.repairSite||salesSite(),store:b.dataset.repairStore||salesStore(),postalCode:'10001',requestedDate:b.dataset.dailySales};
+  await autoRequest('sales-sync',target);await autoRefreshStatus();
+  alertMessage(`${b.dataset.dailySales} 销量同步任务已开始，请在“领星销量同步”中查看进度。`);
+ }catch(error){const box=$('pw-auto-error');if(box)box.textContent=compactMessage(error.message);else alertMessage(error.message);}finally{if(b.isConnected)b.disabled=false;}
+},true);
+// Keep the hover card useful for shared-history rows: show the exact ASIN/store context too.
+const pwContextTooltip=showPriceChartTooltip;showPriceChartTooltip=function(point){pwContextTooltip(point);const t=$('pw-chart-tooltip');if(!t||!point?.row)return;let line=t.querySelector('.pw-chart-context');if(!line){line=document.createElement('p');line.className='pw-chart-context pw-small';t.insertBefore(line,t.querySelector('dl')||t.firstChild);}line.textContent=`店铺 ${rowStore(point.row)||'未设置'} · ASIN ${rowAsin(point.row)}`;};
 
 // ERP query screenshots are local, cached thumbnails; full images load only on click.
 const queryThumbs=new Map(),queryFull=new Map();

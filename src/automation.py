@@ -387,8 +387,20 @@ class Automation:
         postal = str(data.get("postalCode", "10001")).strip()
         if not re.fullmatch(r"\d{5}", postal):
             raise ValueError("请输入5位美国收货邮编。")
-        return {"asin": asin, "site": site, "postalCode": postal,
-                "store": ' '.join(str(data.get('store') or '').split())[:160]}
+        target = {"asin": asin, "site": site, "postalCode": postal,
+                  "store": ' '.join(str(data.get('store') or '').split())[:160]}
+        # A row-level sales repair may request one historical marketplace day.
+        # Keep the normal daily sync unchanged when this field is absent.
+        requested = str(data.get('requestedDate') or data.get('date') or '').strip()
+        if requested:
+            try:
+                requested = date.fromisoformat(requested).isoformat()
+            except ValueError:
+                raise ValueError('销量补录日期格式无效。')
+            if requested > business_today(site):
+                raise ValueError('不能补录未来日期的销量。')
+            target['requestedDate'] = requested
+        return target
 
     def migrate_task_stores(self):
         """Fill a legacy task's store in place; preserve ID and pause state."""
