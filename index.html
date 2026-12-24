@@ -5966,7 +5966,7 @@ const PlanHealth = (() => {
         else out.push({id:'sale-'+day,ruleId:'regular-price',start:day,end:day,targetPrice:regular,selected:true});
       }return out;
     };
-    const evaluate=items=>evaluateStages(base,[...items,...supports(items)],cfg),accepted=items=>evaluate(items).filter(e=>!e.id.startsWith('sale-')).every(e=>e.ok);
+    const evaluate=items=>evaluateStages(base,items,cfg),accepted=items=>evaluate(items).filter(e=>!e.id.startsWith('sale-')).every(e=>e.ok);
     for(const slot of refSlots){const checked=simulationCheck(simulationHistory(base,events,cfg),[...base,...stageTimingRows(events,cfg)],slot,cfg);if(checked.ok)events.push(slot);else omitted.push({ruleId:refId,name:planningRule(refId,cfg.rules)?.name||'刷参考价',reason:checked.checks.join('；'),checks:checked.checks,kind:'reference-maintenance',concise:'补参考价未通过',action:'请调整补参考价方式或价格；空档暂按平销补位。'});}
     const timer=Date.now(),budget=Number(options.searchLimit)||700;
     for(let day=start;day<=end;day=addDays(day,1)){
